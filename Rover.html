@@ -1,0 +1,2069 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rover - Éditeur interactif (Micro:bit) — Fusion</title>
+  <style>
+    :root {
+      --esme-blue: #002D62;
+      --esme-light-blue: #0066B1;
+      --esme-yellow: #FFD200;
+      --light: #f8f9fa;
+      --dark: #212529;
+      --esme-gray: #4A4A4A;
+      --transition: all 0.3s ease;
+    }
+    
+    body {
+      font-family: 'Montserrat', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: var(--esme-gray);
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background-image: url('demain.png');
+      background-size: cover;
+      background-attachment: fixed;
+      background-position: center;
+      position: relative;
+    }
+    
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(255, 255, 255, 0.9);
+      z-index: -1;
+    }
+    
+    h1, h2, h3, h4, h5, h6 {
+      color: var(--esme-blue);
+      font-weight: 600;
+    }
+    
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 25px;
+      margin-bottom: 25px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      border-left: 4px solid var(--esme-blue);
+      position: relative;
+      overflow: hidden;
+      transition: var(--transition);
+    }
+    
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+    }
+    
+    .accordion {
+      margin-bottom: 15px;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: var(--transition);
+    }
+    
+    .accordion-header {
+      background-color: #f8f9fa;
+      padding: 15px 20px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      color: var(--esme-blue);
+      transition: var(--transition);
+    }
+    
+    .accordion-header:hover {
+      background-color: #f1f3f5;
+    }
+    
+    .accordion-header::after {
+      content: '▼';
+      font-size: 0.8em;
+      transition: var(--transition);
+    }
+    
+    .accordion-header.collapsed::after {
+      transform: rotate(-90deg);
+    }
+    
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out;
+      padding: 0 20px;
+    }
+    
+    .accordion-content.show {
+      max-height: 2000px;
+      padding: 20px;
+      transition: max-height 0.5s ease-in;
+    }
+    
+    @media (max-width: 768px) {
+      .card {
+        padding: 15px;
+      }
+      
+      .row {
+        flex-direction: column;
+        gap: 12px;
+      }
+      
+      .row > div {
+        width: 100%;
+      }
+      
+      .accordion-header {
+        padding: 12px 15px;
+      }
+    }
+    
+    .card::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 60px;
+      height: 60px;
+      background: var(--esme-yellow);
+      transform: translate(30px, -30px) rotate(45deg);
+      opacity: 0.2;
+    }label{display:block;margin:8px 0 4px}
+    input[type=number],select{padding:6px;width:100%;box-sizing:border-box}
+    .row{display:flex;gap:8px}
+    .row>div{flex:1}
+    button{padding:8px 12px;border-radius:6px;border:0;background:#0b5ed7;color:white;cursor:pointer}
+    button    .ghost {
+      background: transparent;
+      border: 1px solid var(--esme-blue);
+      color: var(--esme-blue);
+      transition: all 0.3s ease;
+    }
+    
+    .ghost:hover {
+      background: rgba(0, 45, 98, 0.05);
+      transform: translateY(-2px);
+    }pre{white-space:pre-wrap;background:#0f1720;color:#e6eef8;padding:12px;border-radius:6px;overflow:auto}
+    textarea{width:100%;min-height:200px;max-height:50vh;font-family:monospace;padding:10px;resize:vertical;overflow-y:auto}
+    ul.movements{list-style:none;padding:0;margin:0}
+    ul.movements li{padding:6px 8px;border-bottom:1px dashed #eee;display:flex;justify-content:space-between;align-items:center}
+    .small{font-size:0.9rem;color:#555}
+    .actions{display:flex;gap:8px}
+    .footer{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+    .chart-container {
+      position: relative;
+      height: 300px;
+      margin: 20px 0;
+      max-width: 100%;
+      overflow: auto;
+    }
+    h1 {
+      color: var(--esme-blue);
+      margin-bottom: 25px;
+      font-weight: 700;
+      font-size: 2.2em;
+      position: relative;
+      display: inline-block;
+      padding-bottom: 10px;
+    }
+    
+    h1::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 80px;
+      height: 4px;
+      background: var(--esme-yellow);
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap');
+    
+    :root {
+      --esme-blue: #002D62;
+      --esme-light-blue: #0066B1;
+      --esme-yellow: #FFD200;
+      --light: #f8f9fa;
+      --dark: #212529;
+      --esme-gray: #4A4A4A;
+    }
+    
+    body {
+      font-family: 'Montserrat', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: var(--esme-gray);
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background-image: url('demain.png');
+      background-size: cover;
+      background-attachment: fixed;
+      background-position: center;
+      position: relative;
+    }
+    
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(255, 255, 255, 0.9);
+      z-index: -1;
+    }
+  </style>
+</head>
+<body>
+
+<!-- GATEKEEPER (checklist + consignes + password) -->
+<div id="gatekeeper" style="display:block; max-width:600px; margin:20px auto; padding:20px; background:white; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,0.1);">
+  <h2>Checklist de connexion du Rover</h2>
+  <p>Veuillez vérifier chacune des connexions avant d'utiliser l'application, en respectant le sens du connecteur Marron=>GND jaune=>SIG.</p>
+  <ul id="checklist"></ul>
+</div>
+
+<div id="modalConsignes" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); display:flex; justify-content:center; align-items:center; z-index:9999;">
+  <div style="background:white; padding:25px; border-radius:10px; max-width:500px; max-height:80vh; display:flex; flex-direction:column;">
+    <h3 style="margin-top:0;">Consignes de sécurité</h3>
+    <div id="consignesText" style="white-space:pre-wrap; margin-bottom:15px; overflow-y:auto; max-height:60vh; padding-right:10px;"></div>
+    <label style="margin-top:auto; padding-top:10px; border-top:1px solid #eee;"><input type="checkbox" id="luConsignes"> J'ai lu et compris les consignes</label>
+  </div>
+</div>
+
+<div id="modalPassword" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); display:flex; justify-content:center; align-items:center; z-index:9999;">
+  <div style="background:white; padding:25px; border-radius:10px; max-width:350px;">
+    <h3>Entrer le mot de passe</h3>
+    <input id="pwdInput" type="password" placeholder="Mot de passe" style="width:100%; padding:8px; margin-top:10px;">
+    <button id="pwdBtn" style="margin-top:15px; padding:8px 12px;">Valider</button>
+  </div>
+</div>
+
+<!-- === CONTENT (hidden until unlocked) === -->
+<div id="content" style="display:none;">
+
+  <!-- En-tête avec logo et lien vers le guide -->
+  <div class="esme-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
+    <div style="display: flex; align-items: center; gap: 15px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <img src="120ans.png" alt="120 ans ESME" style="height: 60px; width: auto;">
+        <a href="Guide JI.pdf" target="_blank" class="btn" style="background-color: var(--esme-blue); color: white; padding: 6px 12px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 0.9em;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1h-5zM5 9.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5zm0 2a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5z"/>
+            <path d="M9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.5L9.5 0zm0 1v2A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z"/>
+          </svg>
+          Guide JI
+        </a>
+      </div>
+      <h1 style="margin: 0;">Rover — Éditeur interactif des mouvements</h1>
+    </div>
+  </div>
+  <p class="lead">
+    Créez une liste de mouvements, voyez le code MicroPython généré et copiez-collez-le dans
+    <a href="https://python.microbit.org/v/3" target="_blank" style="color: var(--esme-light-blue); text-decoration: none; font-weight: 500;">
+      l'éditeur Micro:bit en ligne
+    </a>.
+  </p>
+
+  <p><strong>1 —</strong> Vous devrez, pour ce faire, déterminer la vitesse de votre Rover en fonction de la puissance appliquée aux moteurs.</p>
+
+  <p>Cette vitesse vous permettra de calculer le temps nécessaire pour parcourir une distance donnée grâce à la formule : <strong>V = D / T</strong> (Vitesse = Distance / Temps).</p>
+  
+  <p><strong>2 —</strong> Avant de commencer, sélectionnez votre modèle de rover pour configurez l'offset des servos pour un fonctionnement optimal.</p>
+
+  <p><strong>3 —</strong> Vous devrez également choisir les mouvements les plus optimisés pour gagner du temps lors de votre parcours :</p>
+
+  <ul>
+    <li>Avancer</li>
+    <li>Tourner</li>
+    <li>Translater</li>
+  </ul>
+
+  <p><strong>4 —</strong> Pour les mouvements de translation, vous disposez d’un outil permettant de calculer l’angle en fonction de la distance à parcourir.</p>
+
+  <p><strong>5 —</strong> Des mouvements de démonstration sont déjà présents dans la carte :</p>
+
+  <ul>
+    <li>
+      Le bouton <strong>A</strong> fait avancer le robot à 100 % de puissance pendant 2 secondes,
+      puis le fait tourner à 100 % pendant 2 secondes.
+    </li>
+    <li>
+      Le bouton <strong>B</strong> fait translater le robot à 100 % de puissance pendant 2 secondes à un angle de 45°.
+    </li>
+    <p><strong> 🛰️ 🤖 A vous de jouer 🤖 🚀!</p>
+  </ul>
+
+  <!-- Section Performance du Rover -->
+  <div class="card">
+    <h2>Outils de calcul</h2>
+    
+    <!-- Performance du Rover -->
+    <div class="accordion">
+      <div class="accordion-header">Performance du Rover</div>
+      <div class="accordion-content">
+        <div style="margin-bottom: 20px;
+                    background-color: #f8f9fa;
+                    padding: 15px;
+                    border-radius: 6px;
+                    border-left: 4px solid var(--esme-light-blue);">
+          <p style="margin-top: 0; color: #2c3e50;">
+            Ce graphique vous permet de visualiser la distance parcourue par votre rover en fonction de la puissance appliquée aux moteurs sur une durée de 10 secondes (10 000 ms).
+          </p>
+          <div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 15px;">
+            <div style="flex: 1; min-width: 200px;">
+              <label for="tickCount" style="display: block; margin-bottom: 5px; font-weight: 500; color: #495057;">
+                Nombre de graduations sur l'axe X:
+              </label>
+              <select id="tickCount" class="form-control" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px;">
+                <option value="4">4 graduations</option>
+                <option value="5" selected>5 graduations</option>
+                <option value="10">10 graduations</option>
+                <option value="20">20 graduations</option>
+              </select>
+            </div>
+            <div style="flex: 2; min-width: 250px; background-color: #f0f7ff; padding: 10px; border-radius: 4px;">
+              <p style="margin: 0; font-size: 0.9em; color: #0056b3;">
+                <strong>Conseil :</strong> Utilisez ce graphique pour déterminer la puissance idéale en fonction de la distance à parcourir.
+                Plus la pente de la courbe est raide, plus votre rover accélère rapidement.
+              </p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Graphique de performance -->
+        <div class="chart-container" style="margin-top: 20px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+          <h4 style="margin-top: 0; color: var(--esme-blue); border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px;">
+            Distance parcourue en fonction de la puissance
+          </h4>
+          <canvas id="performanceChart"></canvas>
+          <p style="text-align: right; margin: 10px 0 0; font-size: 0.85em; color: #6c757d;">
+            <em>Test effectué sur 10 secondes (10 000 ms)</em>
+          </p>
+        </div>
+      </div>
+    </div>
+
+  <!-- Section Calculateur de vitesse -->
+  <div class="accordion" style="margin-top: 15px;">
+    <div class="accordion-header">Calculateur de vitesse</div>
+    <div class="accordion-content">
+      <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+        <h4 style="margin-top: 0; color: var(--esme-blue);">Formule de calcul</h4>
+        <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid var(--esme-light-blue);">
+          <p style="margin: 0 0 10px 0; font-weight: 500;">
+            <code style="background: #f0f7ff; padding: 5px 10px; border-radius: 4px; color: #0056b3;">
+              Vitesse (mm/s) = Distance (mm) / Durée (s)
+            </code>
+          </p>
+          <p style="margin: 0; font-size: 0.9em; color: #495057;">
+            Remplissez deux des champs ci-dessous pour calculer automatiquement le troisième.
+          </p>
+        </div>
+      </div>
+      
+      <div style="display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 15px;">
+        <div style="flex: 1; min-width: 200px;">
+          <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50;">
+            <i class="fas fa-ruler" style="margin-right: 5px; color: var(--esme-blue);"></i>
+            Distance (mm)
+          </label>
+          <div style="position: relative;">
+            <input type="number" id="distanceInput" placeholder="Ex: 1000" 
+                   style="width: 100%; padding: 10px 12px; border: 1px solid #ced4da; 
+                          border-radius: 4px; font-size: 1em;">
+            <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); 
+                        color: #6c757d; font-size: 0.9em;">mm</span>
+          </div>
+        </div>
+        
+        <div style="flex: 1; min-width: 200px;">
+          <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50;">
+            <i class="fas fa-hourglass-half" style="margin-right: 5px; color: var(--esme-blue);"></i>
+            Durée (ms)
+          </label>
+          <div style="position: relative;">
+            <input type="number" id="durationInput" placeholder="Ex: 2000" 
+                   style="width: 100%; padding: 10px 12px; border: 1px solid #ced4da; 
+                          border-radius: 4px; font-size: 1em;">
+            <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); 
+                        color: #6c757d; font-size: 0.9em;">ms</span>
+          </div>
+        </div>
+        
+        <div style="flex: 1; min-width: 200px;">
+          <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50;">
+            <i class="fas fa-tachometer-alt" style="margin-right: 5px; color: var(--esme-blue);"></i>
+            Vitesse (mm/s)
+          </label>
+          <div style="position: relative;">
+            <input type="number" id="speedResult" placeholder="Résultat" readonly
+                   style="width: 100%; padding: 10px 12px; border: 1px solid #ced4da; 
+                          background-color: #f8f9fa; border-radius: 4px; font-size: 1em;">
+            <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); 
+                        color: #6c757d; font-size: 0.9em;">mm/s</span>
+          </div>
+        </div>
+      </div>
+      
+      <div style="background-color: #f0f7ff; padding: 12px 15px; border-radius: 6px; margin-top: 15px;">
+        <p style="margin: 0; font-size: 0.9em; color: #0056b3; display: flex; align-items: flex-start;">
+          <i class="fas fa-info-circle" style="margin-right: 8px; margin-top: 3px; font-size: 1.1em;"></i>
+          <span>Pour calculer la durée nécessaire pour parcourir une distance, entrez la distance et la vitesse souhaitée, 
+          le champ durée se mettra à jour automatiquement.</span>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section Calculateur de triangle rectangle -->
+  <div class="accordion" style="margin-top: 15px;">
+    <div class="accordion-header">Calculateur de triangle rectangle</div>
+    <div class="accordion-content">
+      <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px;
+                  border-left: 4px solid var(--esme-light-blue);">
+        <p style="margin: 0 0 10px 0; font-weight: 500; color: var(--esme-blue);">
+          <i class="fas fa-info-circle" style="margin-right: 8px;"></i>
+          Entrez au moins deux valeurs pour calculer automatiquement les autres (longueurs en mm, angles en °)
+        </p>
+        <p style="margin: 0; font-size: 0.9em; color: #495057;">
+          Ce calculateur utilise le théorème de Pythagore et les relations trigonométriques pour un triangle rectangle.
+        </p>
+      </div>
+      
+      <div style="display: flex; flex-wrap: wrap; gap: 25px; margin-bottom: 20px;">
+        <!-- Inputs -->
+        <div class="triangle-inputs" style="flex: 1; min-width: 280px;">
+          <div style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+            <h4 style="margin-top: 0; color: var(--esme-blue); border-bottom: 1px solid #eee; padding-bottom: 10px;">
+              <i class="fas fa-calculator" style="margin-right: 8px;"></i>Valeurs du triangle
+            </h4>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+              <div>
+                <label for="sideA" style="display: block; margin-bottom: 5px; font-weight: 500; color: #2c3e50;">
+                  Côté adjacent (a)
+                </label>
+                <div style="position: relative;">
+                  <input type="number" id="sideA" placeholder="a" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px;">
+                  <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">mm</span>
+                </div>
+              </div>
+              
+              <div>
+                <label for="sideB" style="display: block; margin-bottom: 5px; font-weight: 500; color: #2c3e50;">
+                  Côté opposé (b)
+                </label>
+                <div style="position: relative;">
+                  <input type="number" id="sideB" placeholder="b" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px;">
+                  <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">mm</span>
+                </div>
+              </div>
+              
+              <div>
+                <label for="sideC" style="display: block; margin-bottom: 5px; font-weight: 500; color: #2c3e50;">
+                  Hypoténuse (c)
+                </label>
+                <div style="position: relative;">
+                  <input type="number" id="sideC" placeholder="c" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px;">
+                  <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">mm</span>
+                </div>
+              </div>
+              
+              <div>
+                <label for="angleAlpha" style="display: block; margin-bottom: 5px; font-weight: 500; color: #2c3e50;">
+                  Angle α (en face de a)
+                </label>
+                <div style="position: relative;">
+                  <input type="number" id="angleAlpha" placeholder="α" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px;">
+                  <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">°</span>
+                </div>
+              </div>
+              
+              <div>
+                <label for="angleBeta" style="display: block; margin-bottom: 5px; font-weight: 500; color: #2c3e50;">
+                  Angle β (en face de b)
+                </label>
+                <div style="position: relative;">
+                  <input type="number" id="angleBeta" placeholder="β" style="width: 100%; padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px;">
+                  <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">°</span>
+                </div>
+              </div>
+              
+              <div style="display: flex; align-items: flex-end;">
+                <button id="resetTriangle" class="btn" style="background-color: #f8f9fa; color: #495057; border: 1px solid #dee2e6; padding: 8px 16px; border-radius: 4px; cursor: pointer; width: 100%;">
+                  <i class="fas fa-redo" style="margin-right: 5px;"></i>Réinitialiser
+                </button>
+              </div>
+            </div>
+          </div>
+          
+          <div style="margin-top: 20px; background-color: #f0f7ff; padding: 12px 15px; border-radius: 6px;">
+            <p style="margin: 0; font-size: 0.9em; color: #0056b3; display: flex; align-items: flex-start;">
+              <i class="fas fa-lightbulb" style="margin-right: 8px; margin-top: 3px; font-size: 1.1em;"></i>
+              <span>Pour calculer la trajectoire de votre rover, entrez deux valeurs connues (côtés ou angles) et les autres seront calculées automatiquement.</span>
+            </p>
+          </div>
+        </div>
+        
+        <!-- Canvas -->
+        <div class="triangle-canvas-container" style="flex: 1; min-width: 300px;">
+          <div style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+            <h4 style="margin-top: 0; color: var(--esme-blue); border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px;">
+              <i class="fas fa-draw-polygon" style="margin-right: 8px;"></i>Visualisation du triangle
+            </h4>
+            <div style="text-align: center; margin-bottom: 15px;">
+              <canvas id="triangleCanvas" width="300" height="200" style="max-width: 100%; height: auto;"></canvas>
+              <p style="margin: 10px 0 0; font-size: 0.85em; color: #6c757d;">
+                Votre triangle rectangle
+              </p>
+            </div>
+            <div style="text-align: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee;">
+              <canvas id="exampleTriangle" width="300" height="100" style="max-width: 100%; height: auto;"></canvas>
+              <p style="margin: 10px 0 0; font-size: 0.85em; color: #6c757d;">
+                Légende des notations
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section Temps nécessaire pour un angle -->
+  <div class="accordion" style="margin-top: 15px;">
+    <div class="accordion-header">Temps nécessaire pour une rotation</div>
+    <div class="accordion-content">
+      <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 20px;
+                  border-left: 4px solid var(--esme-light-blue);">
+        <p style="margin: 0 0 10px 0; font-weight: 500; color: var(--esme-blue);">
+          <i class="fas fa-info-circle" style="margin-right: 8px;"></i>
+          Calculez le temps nécessaire pour effectuer une rotation d'un angle donné
+        </p>
+        <p style="margin: 0; font-size: 0.9em; color: #495057;">
+          Le calcul est effectué automatiquement lorsque vous modifiez les valeurs. La formule utilisée est :
+          <code style="background: #f0f7ff; padding: 2px 6px; border-radius: 4px; color: #0056b3;">
+            Temps (ms) = (Angle (°) × π × Rayon (mm)) / (Vitesse (mm/s) × 180) × 1000
+          </code>
+        </p>
+      </div>
+      
+      <div style="display: flex; flex-wrap: wrap; gap: 25px;">
+        <!-- Formulaire de saisie -->
+        <div style="flex: 1; min-width: 280px;">
+          <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+            <h4 style="margin-top: 0; color: var(--esme-blue); border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 20px;">
+              <i class="fas fa-calculator" style="margin-right: 8px;"></i>Paramètres de rotation
+            </h4>
+            
+            <!-- Angle de rotation -->
+            <div style="margin-bottom: 20px;">
+              <label for="angleInput" style="display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50;">
+                <i class="fas fa-undo" style="margin-right: 8px; color: var(--esme-blue);"></i>
+                Angle de rotation souhaité
+              </label>
+              <div style="position: relative;">
+                <input type="number" id="angleInput" placeholder="Ex: 90" 
+                       style="width: 100%; padding: 10px 40px 10px 12px; border: 1px solid #ced4da; border-radius: 4px;"
+                       value="90" min="0" max="360" step="1">
+                <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">°</span>
+              </div>
+            </div>
+            
+            <!-- Vitesse de rotation -->
+            <div style="margin-bottom: 20px;">
+              <label for="speedInput" style="display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50;">
+                <i class="fas fa-tachometer-alt" style="margin-right: 8px; color: var(--esme-blue);"></i>
+                Vitesse de déplacement
+              </label>
+              <div style="position: relative;">
+                <input type="number" id="speedInput" placeholder="Ex: 100" 
+                       style="width: 100%; padding: 10px 40px 10px 12px; border: 1px solid #ced4da; border-radius: 4px;"
+                       value="100" min="1" step="1">
+                <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">mm/s</span>
+              </div>
+            </div>
+            
+            <!-- Diamètre du cercle -->
+            <div style="margin-bottom: 25px;">
+              <label for="diameterInput" style="display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50;">
+                <i class="fas fa-arrows-alt-h" style="margin-right: 8px; color: var(--esme-blue);"></i>
+                Diamètre de rotation du rover
+              </label>
+              <div style="position: relative;">
+                <input type="number" id="diameterInput" placeholder="Ex: 250" 
+                       style="width: 100%; padding: 10px 40px 10px 12px; border: 1px solid #ced4da; border-radius: 4px;"
+                       value="250" min="1" step="1">
+                <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #6c757d;">mm</span>
+              </div>
+              <p style="font-size: 0.85em; color: #6c757d; margin: 5px 0 0 0;">
+                Distance entre les roues du rover
+              </p>
+            </div>
+            
+            <!-- Résultat -->
+            <div style="background-color: #e9f7fe; padding: 15px; border-radius: 6px; border-left: 4px solid #4da9ff;">
+              <p style="margin: 0 0 10px 0; font-weight: 500; color: #0056b3;">
+                <i class="fas fa-clock" style="margin-right: 8px;"></i>
+                Temps nécessaire pour la rotation
+              </p>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <input type="number" id="timeResult" readonly
+                       style="flex: 1; padding: 10px 12px; border: 1px solid #b3d7ff; 
+                              background-color: white; border-radius: 4px; font-size: 1.1em;
+                              font-weight: 500; color: #0056b3; text-align: right;">
+                <span style="color: #0056b3; font-weight: 500;">ms</span>
+              </div>
+              <p id="timeInSeconds" style="margin: 5px 0 0 0; font-size: 0.9em; color: #4d94ff; text-align: right;">
+                
+              </p>
+            </div>
+          </div>
+          
+          <div style="margin-top: 20px; background-color: #f0f7ff; padding: 12px 15px; border-radius: 6px;">
+            <p style="margin: 0; font-size: 0.9em; color: #0056b3; display: flex; align-items: flex-start;">
+              <i class="fas fa-lightbulb" style="margin-right: 8px; margin-top: 3px; font-size: 1.1em;"></i>
+              <span>Pour une rotation plus précise, assurez-vous que la vitesse est adaptée à la surface et que le diamètre de rotation est correctement mesuré.</span>
+            </p>
+          </div>
+        </div>
+        
+        <!-- Image explicative -->
+        <div style="flex: 1; min-width: 300px;">
+          <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+            <h4 style="margin-top: 0; color: var(--esme-blue); border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px;">
+              <i class="fas fa-info-circle" style="margin-right: 8px;"></i>Explication
+            </h4>
+            <div style="text-align: center; margin-bottom: 20px;">
+              <img src="rotation-rover.jpg" 
+                   alt="Schéma rotation rover"
+                   style="max-width: 100%; height: auto; border: 1px solid #e9ecef; border-radius: 6px; margin-bottom: 15px;">
+              <p style="margin: 10px 0 0; font-size: 0.9em; color: #6c757d;">
+                Le temps de rotation dépend de l'angle, de la vitesse et du diamètre de rotation du rover.
+              </p>
+            </div>
+            
+            <div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; border-left: 4px solid #e9ecef;">
+              <h5 style="margin-top: 0; color: #495057; font-size: 1em;">Comment ça marche ?</h5>
+              <ul style="margin: 10px 0 0 0; padding-left: 20px; font-size: 0.9em; color: #495057;">
+                <li>L'angle détermine la rotation totale souhaitée</li>
+                <li>La vitesse affecte la rapidité de la rotation</li>
+                <li>Le diamètre est la distance entre les roues du rover</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <!-- Section Ajouter un mouvement -->
+  <!-- Section Configuration du Rover -->
+  <div class="card">
+    <h2>Configuration du Rover</h2>
+    <p>Avant de commencer, sélectionnez votre modèle de rover pour configurez l'offset des servos pour un fonctionnement optimal.</p>
+    
+    <!-- Sélection du robot -->
+    <div style="margin-bottom: 20px;">
+      <label for="robotSelect" style="display: block; margin-bottom: 8px; font-weight: 500; color: var(--esme-blue);">
+        <i class="fas fa-robot" style="margin-right: 8px;"></i>Sélectionnez votre modèle de rover
+      </label>
+      <select id="robotSelect" style="width: 100%; padding: 10px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 1em; background-color: white;">
+        <option value="">-- Choisissez un rover --</option>
+        <option value="ASTRA">ASTRA</option>
+        <option value="COSMO">COSMO</option>
+        <option value="VULCAIN">VULCAIN</option>
+        <option value="TITAN">TITAN</option>
+        <option value="ATLAS">ATLAS</option>
+        <option value="PIONEER">PIONEER</option>
+        <option value="SPARK">SPARK</option>
+        <option value="DUSTY">DUSTY</option>
+        <option value="NOVA">NOVA</option>
+        <option value="MEDY">MEDY</option>
+      </select>
+      <p style="font-size: 0.85em; color: #6c757d; margin: 5px 0 0 0;">
+        Sélectionnez votre rover pour automatiquement configurer les offsets des servos dans le code généré
+      </p>
+    </div>
+    
+    <div class="accordion">
+      <div class="accordion-header">Configuration des offsets des servos manuellement</div>
+      <div class="accordion-content">
+        <p>Pour configurer manuellement les offsets des servos de votre rover, remplacez dans le code généré la ligne :</p>
+        <pre>offsets = [0,0,0,0,0]</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section Éditeur de mouvements -->
+  <div class="card">
+    <h2>Éditeur de mouvements</h2>
+    
+    <div class="accordion">
+      <div class="accordion-header">Création et gestion des mouvements</div>
+      <div class="accordion-content show">
+        <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+          <!-- Colonne de gauche : Ajouter un mouvement -->
+          <div style="flex: 1; min-width: 300px;">
+            <h3 style="margin-top: 0; color: var(--esme-blue);">Ajouter un mouvement</h3>
+            <div class="form-group">
+              <label for="action">Type de mouvement</label>
+              <select id="action" class="form-control">
+                <option value="avancer">Avancer/Reculer</option>
+                <option value="tourner">Tourner</option>
+                <option value="translater">Translater</option>
+              </select>
+            </div>
+
+            <div class="row" style="margin: 15px 0;">
+              <div class="form-group">
+                <label for="puissance">Puissance (-100 à 100)</label>
+                <input id="puissance" type="number" value="100" min="-100" max="100" class="form-control">
+                <small class="form-text text-muted">Négatif = marche arrière pour avancer/translater, sens inverse pour tourner</small>
+              </div>
+              <div class="form-group">
+                <label for="duree">Durée (ms)</label>
+                <input id="duree" type="number" value="1000" min="1" class="form-control">
+              </div>
+              <div class="form-group" id="angleWrap">
+                <label for="angle">Angle (°) <span class="text-muted">(uniquement pour translation)</span></label>
+                <input id="angle" type="number" value="30" min="-90" max="90" class="form-control">
+              </div>
+            </div>
+
+            <div style="margin-top: 15px;">
+              <button id="addBtn" class="btn btn-primary" style="margin-right: 10px;">Ajouter le mouvement</button>
+              <button id="clearBtn" class="btn btn-outline-secondary">Effacer la liste</button>
+            </div>
+          </div>
+
+          <!-- Colonne de droite : Liste des mouvements -->
+          <div style="flex: 1; min-width: 300px; border-left: 1px solid #eee; padding-left: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+              <h3 style="margin: 0; color: var(--esme-blue);">Liste des mouvements</h3>
+              <button id="generateBtn" class="btn btn-outline-primary">Générer le code</button>
+            </div>
+            
+            <div style="max-height: 400px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px;">
+              <table class="table" id="movList" style="margin: 0;">
+                <thead>
+                  <tr style="background-color: #f8f9fa;">
+                    <th>Action</th>
+                    <th>Puissance</th>
+                    <th>Durée</th>
+                    <th>Angle</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="movListBody" style="font-size: 0.9em;">
+                  <!-- Les mouvements seront ajoutés ici dynamiquement -->
+                </tbody>
+              </table>
+            </div>
+            
+            <div id="emptyListMessage" style="text-align: center; padding: 20px; color: #6c757d; font-style: italic;">
+              Aucun mouvement ajouté. Utilisez le formulaire de gauche pour en ajouter.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="accordion">
+      <div class="accordion-header">Code MicroPython généré</div>
+      <div class="accordion-content">
+        <p class="small text-muted">Copiez le code ci-dessous et collez-le dans <a href="https://python.microbit.org/v/3" target="_blank" class="text-primary">l'éditeur Micro:bit en ligne</a>.</p>
+        <div class="d-flex justify-content-between mb-2">
+          <div>
+            <button id="copyBtn" class="btn btn-sm btn-outline-primary">Copier le code</button>
+            <button id="downloadBtn" class="btn btn-sm btn-outline-secondary">Télécharger en HTML</button>
+          </div>
+          <span id="copyStatus" class="text-muted small"></span>
+        </div>
+        <textarea id="codeArea" class="form-control" rows="10" style="font-family: 'Courier New', Courier, monospace;"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- ... other Copie components (if any) are included above ... -->
+
+</div> <!-- end #content -->
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Ajout de Font Awesome pour les icônes -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+<!-- Script pour les accordéons et l'interface -->
+<script>
+  // Fonction pour mettre à jour l'affichage de la liste vide
+  function updateEmptyListMessage() {
+    const emptyMessage = document.getElementById('emptyListMessage');
+    const movListBody = document.getElementById('movListBody');
+    
+    if (emptyMessage && movListBody) {
+      if (movListBody.children.length === 0) {
+        emptyMessage.style.display = 'block';
+      } else {
+        emptyMessage.style.display = 'none';
+      }
+    }
+  }
+  
+  document.addEventListener('DOMContentLoaded', function() {
+    // Initialiser le message de liste vide
+    updateEmptyListMessage();
+    
+    // Gestion des accordéons
+    const accordionHeaders = document.querySelectorAll('.accordion-header');
+    
+    accordionHeaders.forEach(header => {
+      header.addEventListener('click', function() {
+        const isActive = this.classList.contains('active');
+        const content = this.nextElementSibling;
+        
+        // Fermer tous les autres accordéons
+        accordionHeaders.forEach(h => {
+          if (h !== header) {
+            h.classList.remove('active');
+            h.classList.add('collapsed');
+            h.nextElementSibling.classList.remove('show');
+          }
+        });
+        
+        // Basculer l'état de l'accordéon cliqué
+        if (!isActive) {
+          this.classList.add('active');
+          this.classList.remove('collapsed');
+          content.classList.add('show');
+        } else {
+          this.classList.remove('active');
+          this.classList.add('collapsed');
+          content.classList.remove('show');
+        }
+      });
+      
+      // Ouvrir le premier accordéon par défaut
+      if (header.parentElement.querySelector('.accordion-content.show') === null) {
+        header.click();
+      }
+    });
+    
+    // Mise à jour de l'interface en fonction du type de mouvement sélectionné
+    const actionSelect = document.getElementById('action');
+    const angleWrap = document.getElementById('angleWrap');
+    
+    function updateInterface() {
+      if (actionSelect.value === 'translater') {
+        angleWrap.style.display = 'block';
+      } else {
+        angleWrap.style.display = 'none';
+      }
+    }
+    
+    if (actionSelect) {
+      actionSelect.addEventListener('change', updateInterface);
+      updateInterface(); // Appel initial
+    }
+    
+    // Gestion du bouton de copie
+    const copyBtn = document.getElementById('copyBtn');
+    const copyStatus = document.getElementById('copyStatus');
+    
+    if (copyBtn && copyStatus) {
+      copyBtn.addEventListener('click', function() {
+        const codeArea = document.getElementById('codeArea');
+        if (codeArea) {
+          codeArea.select();
+          document.execCommand('copy');
+          copyStatus.textContent = 'Code copié !';
+          setTimeout(() => {
+            copyStatus.textContent = '';
+          }, 2000);
+        }
+      });
+    }
+    
+    // Gestion de l'ajout de mouvements
+    const addBtn = document.getElementById('addBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const movListBody = document.getElementById('movListBody');
+    
+    if (addBtn && clearBtn && movListBody) {
+      // Fonction pour ajouter un mouvement à la liste
+      window.addMovement = function() {
+        const action = document.getElementById('action').value;
+        const puissance = document.getElementById('puissance').value;
+        const duree = document.getElementById('duree').value;
+        const angle = document.getElementById('angle').value;
+        
+        // Créer une nouvelle ligne de mouvement
+        const newRow = document.createElement('tr');
+        newRow.innerHTML = `
+          <td>${action}</td>
+          <td>${puissance}</td>
+          <td>${duree} ms</td>
+          <td>${action === 'translater' ? angle + '°' : '-'}</td>
+          <td>
+            <button class="btn btn-sm btn-outline-danger delete-movement" style="padding: 2px 8px; font-size: 0.8em;">
+              Supprimer
+            </button>
+          </td>
+        `;
+        
+        // Ajouter la nouvelle ligne au tableau
+        movListBody.appendChild(newRow);
+        
+        // Mettre à jour l'affichage du message de liste vide
+        updateEmptyListMessage();
+        
+        // Faire défiler jusqu'à la nouvelle entrée
+        newRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+      
+      // Écouter le clic sur le bouton Ajouter
+      addBtn.addEventListener('click', function() {
+        window.addMovement();
+      });
+      
+      // Écouter le clic sur le bouton Effacer tout
+      clearBtn.addEventListener('click', function() {
+        movListBody.innerHTML = '';
+        updateEmptyListMessage();
+      });
+      
+      // Déléguer les événements pour les boutons de suppression
+      movListBody.addEventListener('click', function(e) {
+        if (e.target.classList.contains('delete-movement')) {
+          e.target.closest('tr').remove();
+          updateEmptyListMessage();
+        }
+      });
+    }
+  });
+</script>
+
+<!-- Gatekeeper script (controls checklist, consignes, password and reveals #content on success) -->
+<script>
+const checklistData = [
+"Brancher le servo (1) 'Front Left' sur SV9",
+"Brancher le servo (0) 'Rear Left' sur SV11",
+"Brancher le servo (3) 'Rear Right' sur SV13",
+"Brancher le servo (2) 'Front Right' sur SV15",
+"Brancher le servo de la tête sur SV0",
+"Brancher la tête sur P13",
+"Vérifier que tous les fils des servo ainsi que des moteurs sont bien fixés et ne vont pas bloquer les mouvements"
+];
+
+const consignesText = `• Ne jamais forcer la rotation des servomoteurs à la main quand ils sont alimentés.
+• Si on doit bouger les servo moteur à la main, le faire doucement et quand ils ne sont pas alimentés.
+• Ne jamais forcer la rotation des roues, le reducteur risque de casser ou vous allez casser le couplage roue moteur.
+• Vérifier que les câbles sont correctement enfoncés sans tirer excessivement.
+• S'assurer qu'aucun fil dénudé ne touche une autre connexion pour éviter les courts-circuits.
+• Ne pas alimenter le robot tant que toutes les connexions ne sont pas vérifiées.
+• Ne jamais bloquer mécaniquement les roues ou les servos lorsqu'ils sont alimentés.
+• Encore quelques consignes et c'est finis vous pourrez saisir Esme120ans comme mot de passe.
+• Couper l'alimentation immédiatement en cas d'odeur anormale ou surchauffe.
+• Pour Limiter les manoeuvres de l'interrupteur de Mise sous tension, Il est possible de deconnecter la MICRO:BIT sous tension ou en fonctionnement,
+• Bien vérifier le sens avant d'inserer la carte MICRO:BIT dans son logement.
+`;
+
+window.addEventListener("DOMContentLoaded", () => {
+  const list = document.getElementById("checklist");
+  const modalConsignes = document.getElementById("modalConsignes");
+  const modalPassword = document.getElementById("modalPassword");
+  const consignesBox = document.getElementById("consignesText");
+  const luConsignes = document.getElementById("luConsignes");
+  const pwdInput = document.getElementById("pwdInput");
+  const pwdBtn = document.getElementById("pwdBtn");
+  const gatekeeper = document.getElementById("gatekeeper");
+  const content = document.getElementById("content");
+
+  // Défauts d'affichage clairs au chargement
+  if(modalConsignes) modalConsignes.style.display = "none";
+  if(modalPassword) modalPassword.style.display = "none";
+  if(content) content.style.display = "none";
+  if(gatekeeper) gatekeeper.style.display = "block";
+
+  // Remplir le texte des consignes
+  if(consignesBox) consignesBox.textContent = consignesText;
+
+  // Construire checklist (cases non cochées par défaut)
+  checklistData.forEach((txt, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<label><input type='checkbox' aria-label="check-${i}"> ${txt}</label>`;
+    list.appendChild(li);
+  });
+
+  function allChecked() {
+    const all = [...list.querySelectorAll("input[type=checkbox]")];
+    return all.length > 0 && all.every(cb => cb.checked);
+  }
+
+  // Ecouteur sur la checklist
+  list.addEventListener("change", () => {
+    if (allChecked()) {
+      if(modalConsignes) modalConsignes.style.display = "flex";
+      if(modalPassword) modalPassword.style.display = "none";
+      // ensure checkbox is unchecked initially
+      const box = document.getElementById('luConsignes');
+      if(box) box.checked = false;
+    }
+  });
+
+  // When the user confirms consignes
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'luConsignes' && e.target.checked) {
+      if(modalConsignes && modalConsignes.style.display !== 'none'){
+        modalConsignes.style.display = 'none';
+        modalPassword.style.display = 'flex';
+        if(pwdInput){ pwdInput.value=''; pwdInput.focus(); }
+      }
+    }
+  });
+
+  // password validation
+  if(pwdBtn){
+    pwdBtn.addEventListener('click', () => {
+      const attempt = (pwdInput && pwdInput.value) ? pwdInput.value : '';
+      if (attempt === 'Esme120ans') {
+        if(modalPassword) modalPassword.style.display = 'none';
+        if(gatekeeper) gatekeeper.style.display = 'none';
+        if(content) content.style.display = 'block';
+        // initialize charts and other UI now that content is visible
+        if(typeof initAfterUnlock === 'function') initAfterUnlock();
+      } else {
+        alert('Mot de passe incorrect — vous devez relire les consignes.');
+        if(modalPassword) modalPassword.style.display = 'none';
+        if(modalConsignes) modalConsignes.style.display = 'flex';
+        const box = document.getElementById('luConsignes'); if(box) box.checked = false;
+      }
+    });
+  }
+
+  // prevent Enter from accidentally submitting
+  if(pwdInput){ pwdInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); pwdBtn.click(); } }); }
+});
+</script>
+
+<!-- Copie scripts: chart, editor, triangle, etc. Wrapped into an init function called after unlock -->
+<script>
+function initAfterUnlock(){
+  // --- Chart & speed calculator ---
+  let performanceChart;
+  let chartData = [
+    { puissance: 25, distance: 826, duree: 10000 },
+    { puissance: 50, distance: 1127, duree: 10000 },
+    { puissance: 75, distance: 1223, duree: 10000 },
+    { puissance: 100, distance: 1257, duree: 10000 }
+  ];
+
+  // Elements
+  const distanceInput = document.getElementById('distanceInput');
+  const durationInput = document.getElementById('durationInput');
+  const speedResult = document.getElementById('speedResult');
+
+  function calculateSpeed() {
+    const distance = parseFloat(distanceInput.value);
+    const duration = parseFloat(durationInput.value) / 1000;
+    if (distance && duration) {
+      const speed = distance / duration;
+      speedResult.value = speed.toFixed(2);
+    }
+  }
+  function calculateDistance() {
+    const speed = parseFloat(speedResult.value);
+    const duration = parseFloat(durationInput.value) / 1000;
+    if (speed && duration) {
+      const distance = speed * duration;
+      distanceInput.value = Math.round(distance);
+    }
+  }
+  function calculateDuration() {
+    const distance = parseFloat(distanceInput.value);
+    const speed = parseFloat(speedResult.value);
+    if (distance && speed) {
+      const duration = (distance / speed) * 1000;
+      durationInput.value = Math.round(duration);
+    }
+  }
+
+  distanceInput.addEventListener('input', () => {
+      if (speedResult.value) calculateDuration();
+  });
+
+  speedResult.addEventListener('input', () => {
+      if (distanceInput.value) calculateDuration();
+  });
+
+  durationInput.addEventListener('input', () => {
+      if (distanceInput.value) calculateSpeed();
+  });
+
+  // Fonctionnalité de graphique désactivée
+  function updateChart(tickCount = 5) {
+    const ctx = document.getElementById('performanceChart').getContext('2d');
+    if(performanceChart) performanceChart.destroy();
+    const puissanceData = chartData.map(d=>d.puissance);
+    const distanceData = chartData.map(d=>d.distance);
+    const stepSize = Math.ceil(100 / tickCount);
+    performanceChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: puissanceData.map(p => p + '%'),
+        datasets: [{
+          label: 'Distance (mm)',
+          data: puissanceData.map((p,i)=>({x:p,y:distanceData[i]})),
+          backgroundColor: 'rgba(11, 94, 215, 0.1)',
+          borderColor: 'rgba(11, 94, 215, 1)',
+          borderWidth: 2,
+          pointBackgroundColor: 'rgba(11, 94, 215, 1)',
+          pointRadius: 8,
+          pointHoverRadius: 10,
+          fill: true,
+          tension: 0.4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { type: 'linear', min:0, max:100, ticks:{stepSize: stepSize, callback:function(value){ return value % (stepSize*2) === 0 ? value + '%' : ''; }, maxTicksLimit: tickCount+1 } },
+          y: { min:800, max:1300, ticks:{stepSize:50} }
+        },
+        plugins: { tooltip: { callbacks:{ label: function(context){ return `Puissance: ${context.parsed.x}% - Distance: ${context.parsed.y} mm`; } } } }
+      }
+    });
+  }
+
+  // init
+  updateChart(5);
+  document.getElementById('tickCount').addEventListener('change', function(){ updateChart(parseInt(this.value)); });
+
+    // Modèle du programme : la partie de l'entête + boucle principale (on injectera mouvements)
+    const programTemplateTop = `
+from microbit import *
+import music
+import utime
+
+# =====================================================
+# ================== OFFSETS SERVOS ===================
+# ==Retirer le # pour activer l'offset de votre ROVER==
+# =====================================================
+offsets = [-4,-13,12,-1,-6]
+#ASTRA
+#offsets = [-4,-14,15,5,0]
+#COSMO
+#offsets = [-4,-13,12,-1,-6]
+#VULCAIN
+#offsets = [14,0,10,11,-18]
+#TITAN
+#offsets = [-4,5,-4,-9,5]
+#ATLAS
+#offsets = [-6,2,4,2,-6]
+#PIONEER
+#offsets = [-7,12,-5,-5,7]
+#SPARK
+#offsets = [5,-4,6,-9,-7]
+#DUSTY
+#offsets = [2,6,-1,23,1]
+#NOVA
+#offsets = [8,4,0,-8,3]
+#MEDY
+#offsets = [-23,-29,-15,-34,35]
+
+# =====================================================
+# ================== CONFIG SON =======================
+# =====================================================
+SOUND_PIN = pin16
+set_volume(255) # 0 to 255
+
+dist_mini = 4   # distance minimale de sécurité (cm)
+
+# =====================================================
+# ================== SON RADAR ========================
+# =====================================================
+BEEP_MIN_FREQ = 500
+BEEP_MAX_FREQ = 5000
+
+BEEP_DURATION = 40       # durée du bip (ms)
+BEEP_MIN_DELAY = 25     # objet proche
+BEEP_MAX_DELAY = 1000   # objet éloigné
+
+_last_beep_time = 0
+
+
+def radar_sound(distance):
+    """Bip radar proportionnel à la distance"""
+    global _last_beep_time
+    now = running_time()
+
+    # Silence au-delà de 250 cm
+    if distance > 250:
+        return
+
+    # Sécurité collision
+    if distance <= dist_mini:
+        set_motor(-100, -100)
+        sleep(100)
+        stop_motor()
+
+    # Clamp distance
+    d = max(dist_mini, min(250, distance))
+
+    # Fréquence inversement proportionnelle à la distance
+    freq = int(
+        BEEP_MIN_FREQ +
+        (250 - d) * (BEEP_MAX_FREQ - BEEP_MIN_FREQ) / 240
+    )
+
+    # Délai entre bips
+    delay = int(
+        BEEP_MIN_DELAY +
+        (d - 10) * (BEEP_MAX_DELAY - BEEP_MIN_DELAY) / 240
+    )
+
+    # Bip non bloquant
+    if now - _last_beep_time >= delay:
+        _last_beep_time = now
+        music.pitch(freq, BEEP_DURATION, pin=SOUND_PIN)
+
+
+# =====================================================
+# ================== ULTRASON =========================
+# =====================================================
+US_PIN = pin13
+US_PERIOD_MS = 100
+_last_us_time = 0
+
+
+def mesure_distance_us():
+    """Mesure distance ultrason (cm)"""
+    US_PIN.write_digital(0)
+    utime.sleep_us(2)
+    US_PIN.write_digital(1)
+    utime.sleep_us(10)
+    US_PIN.write_digital(0)
+
+    start = utime.ticks_us()
+    while US_PIN.read_digital() == 0:
+        if utime.ticks_diff(utime.ticks_us(), start) > 30000:
+            return 250
+
+    start = utime.ticks_us()
+    while US_PIN.read_digital() == 1:
+        if utime.ticks_diff(utime.ticks_us(), start) > 30000:
+            return 250
+
+    return max(dist_mini, int(utime.ticks_diff(utime.ticks_us(), start) / 58))
+
+
+# =====================================================
+# ================== LED SPIRALE ======================
+# =====================================================
+SPIRAL = [
+    (0,0),(1,0),(2,0),(3,0),(4,0),
+    (4,1),(4,2),(4,3),(4,4),
+    (3,4),(2,4),(1,4),(0,4),
+    (0,3),(0,2),(0,1),
+    (1,1),(2,1),(3,1),
+    (3,2),(3,3),
+    (2,3),(1,3),
+    (1,2),(2,2)
+]
+
+
+def affiche_spirale(d):
+    """Affichage distance sur LEDs"""
+    display.clear()
+    leds = int((250 - d) * 25 / 240)
+    for i in range(min(leds, 25)):
+        x, y = SPIRAL[i]
+        display.set_pixel(x, y, 9)
+
+
+# =====================================================
+# ================== MOTEURS ==========================
+# =====================================================
+M_LEFT_FWD, M_LEFT_BWD = pin1, pin12
+M_RIGHT_FWD, M_RIGHT_BWD = pin8, pin0
+
+
+def set_motor(l, r):
+    """Commande moteurs gauche / droite"""
+    l = max(-100, min(100, l)) * 10
+    r = max(-100, min(100, r)) * 10
+
+    M_LEFT_FWD.write_analog(l if l > 0 else 0)
+    M_LEFT_BWD.write_analog(-l if l < 0 else 0)
+    M_RIGHT_FWD.write_analog(r if r > 0 else 0)
+    M_RIGHT_BWD.write_analog(-r if r < 0 else 0)
+
+
+def stop_motor():
+    for p in (M_LEFT_FWD, M_LEFT_BWD, M_RIGHT_FWD, M_RIGHT_BWD):
+        p.write_digital(0)
+
+
+# =====================================================
+# ================== PCA9685 / SERVOS =================
+# =====================================================
+PCA_ADDR = 0x40
+LED0_ON_L = 0x06
+SERVO_MIN = 150
+SERVO_MAX = 600
+
+SERVO_FL, SERVO_RL, SERVO_FR, SERVO_RR, SERVO_MAST = 9, 11, 15, 13, 0
+servo_map = [SERVO_RL, SERVO_FL, SERVO_FR, SERVO_RR, SERVO_MAST]
+
+i2c_buf = bytearray(5)
+
+def load_offsets():
+    try:
+        with open("offsets.txt") as f:
+            data = f.read().split(";")
+            for i in range(min(5, len(data))):
+                offsets[i] = int(data[i])
+    except:
+        save_offsets()
+
+
+def save_offsets():
+    try:
+        with open("offsets.txt", "w") as f:
+            f.write(";".join(str(x) for x in offsets))
+    except:
+        pass
+
+
+def get_offset(channel):
+    try:
+        return offsets[servo_map.index(channel)]
+    except:
+        return 0
+
+
+def pca_init():
+    i2c.init(freq=100000, sda=pin20, scl=pin19)
+    i2c.write(PCA_ADDR, bytes([0x00, 0x00]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0x10]))
+    i2c.write(PCA_ADDR, bytes([0xFE, 0x65]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0x80]))
+    i2c.write(PCA_ADDR, bytes([0x01, 0x04]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0xA1]))
+
+
+def set_servo(channel, angle):
+    angle = max(0, min(180, angle + get_offset(channel)))
+    pulse = SERVO_MIN + int(angle * (SERVO_MAX - SERVO_MIN) / 180)
+    base = LED0_ON_L + (channel << 2)
+
+    i2c_buf[0] = base
+    i2c_buf[1] = 0
+    i2c_buf[2] = 0
+    i2c_buf[3] = pulse & 0xFF
+    i2c_buf[4] = (pulse >> 8) & 0x0F
+
+    i2c.write(PCA_ADDR, i2c_buf)
+
+
+def center_servos():
+    for s in servo_map:
+        set_servo(s, 90)
+# =====================================================
+# ================== MOUVEMENTS SERVOS ================
+# =====================================================
+def rotate_servos():
+    """Rotation sur place"""
+    set_servo(SERVO_FL, 135)
+    set_servo(SERVO_RL, 45)
+    set_servo(SERVO_FR, 45)
+    set_servo(SERVO_RR, 135)
+
+
+def translater_servos(angle):
+    """Translation latérale"""
+    set_servo(SERVO_FL, 90 + angle)
+    set_servo(SERVO_RL, 90 + angle)
+    set_servo(SERVO_FR, 90 + angle)
+    set_servo(SERVO_RR, 90 + angle)
+    set_servo(SERVO_MAST, 90 - angle)
+
+
+# =====================================================
+# ================== CALIBRATION ======================
+# =====================================================
+def calibration_mode():
+    """Mode réglage offsets servos"""
+    display.show(Image.TARGET)
+    sleep(1000)
+    display.clear()
+
+    idx = 0
+    while True:
+        ch = servo_map[idx]
+        display.show(str(idx))
+        set_servo(ch, 90)
+
+        if button_a.is_pressed():
+            offsets[idx] += 1
+            sleep(150)
+
+        if button_b.is_pressed():
+            offsets[idx] -= 1
+            sleep(150)
+
+        if pin_logo.is_touched():
+            save_offsets()
+            idx += 1
+            sleep(300)
+            if idx >= 5:
+                display.show(Image.HAPPY)
+                sleep(500)
+                display.clear()
+                return
+
+
+def detect_calibration():
+    """Entrée calibration au démarrage"""
+    if pin_logo.is_touched():
+        calibration_mode()
+
+
+# =====================================================
+# ================ CONF_SEQUENCES =====================
+# =====================================================
+
+sequence_A = [("avancer", 100, 10000), ("tourner", -100, 1000)]
+sequence_B = [("translater", 100, 2000, 45)]
+
+queue = []
+index_auto = 0
+move_active = False
+move_start = 0
+move_dur = 0
+
+
+def start_move(act, pwr, dur, ang=0):
+    """Lance un mouvement"""
+    global move_active, move_start, move_dur
+    move_active = True
+    move_start = running_time()
+    move_dur = dur
+
+    if act == "avancer":
+        center_servos()
+        set_motor(pwr, pwr)
+
+    elif act == "tourner":
+        rotate_servos()
+        set_motor(-pwr, pwr)
+
+    elif act == "translater":
+        translater_servos(ang)
+        set_motor(pwr, pwr)
+
+
+def update_move():
+    """Arrêt automatique du mouvement"""
+    global move_active
+    if move_active and running_time() - move_start >= move_dur:
+        stop_motor()
+        move_active = False
+
+
+# =====================================================
+# ================== DEMARRAGE ========================
+# =====================================================
+load_offsets()
+print('offset', offsets)
+pca_init()
+detect_calibration()
+center_servos()
+`;
+
+  function generateMovementsCode(list){
+    if(list.length===0) return 'sequence_auto = []\n';
+    let items = list.map(function(m){
+      if(m.action==='translater') return `    ("${m.action}", ${m.puissance}, ${m.duree}, ${m.angle})`;
+      else return `    ("${m.action}", ${m.puissance}, ${m.duree})`;
+    });
+    return 'sequence_auto = [\n' + items.join(',\n') + '\n]\n';
+  }
+
+  // UI logic
+  const actionEl = document.getElementById('action');
+  const puissanceEl = document.getElementById('puissance');
+  const dureeEl = document.getElementById('duree');
+  const angleWrap = document.getElementById('angleWrap');
+  const angleEl = document.getElementById('angle');
+  const addBtn = document.getElementById('addBtn');
+  const movList = document.getElementById('movList');
+  const codeArea = document.getElementById('codeArea');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const generateBtn = document.getElementById('generateBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const robotSelect = document.getElementById('robotSelect');
+
+  // Configuration des offsets pour chaque robot
+  const robotOffsets = {
+    'ASTRA': [-4, -14, 15, 5, 0],
+    'COSMO': [-4, -13, 12, -1, -6],
+    'VULCAIN': [14, 0, 10, 11, -18],
+    'TITAN': [-4, 5, -4, -9, 5],
+    'ATLAS': [-6, 2, 4, 2, -6],
+    'PIONEER': [-7, 12, -5, -5, 7],
+    'SPARK': [5, -4, 6, -9, -7],
+    'DUSTY': [2, 6, -1, 23, 1],
+    'NOVA' : [8,4,0,-8,3],
+    'MEDY': [-23,-29,-15,-34,35]
+  };
+
+  // Fonction pour générer le code des offsets avec le robot sélectionné
+  function generateOffsetsCode() {
+    const selectedRobot = robotSelect.value;
+    
+    if (!selectedRobot) {
+      // Si aucun robot n'est sélectionné, retourne le code par défaut
+      return `#ASTRA
+#offsets = [-4,-14,15,5,0]
+#COSMO
+#offsets = [-4,-13,12,-1,-6]
+#VULCAIN
+#offsets = [14,0,10,11,-18]
+#TITAN
+#offsets = [-4,5,-4,-9,5]
+#ATLAS
+#offsets = [-6,2,4,2,-6]
+#PIONEER
+#offsets = [-7,12,-5,-5,7]
+#SPARK
+#offsets = [5,-4,6,-9,-7]
+#DUSTY
+#offsets = [2,6,-1,23,1]
+#NOVA
+#offsets = [8,4,0,-8,3]
+#MEDY
+#offsets = [-23,-29,-15,-34,35]`
+;
+    }
+
+    const selectedOffset = robotOffsets[selectedRobot];
+    let code = '';
+    
+    // Génère le code avec tous les robots commentés sauf celui sélectionné
+    for (const [robot, offsets] of Object.entries(robotOffsets)) {
+      if (robot === selectedRobot) {
+        code += `#${robot}\noffsets = [${offsets.join(',')}]\n`;
+      } else {
+        code += `#${robot}\n#offsets = [${offsets.join(',')}]\n`;
+      }
+    }
+    
+    return code;
+  }
+
+  let movements = [];
+  actionEl.addEventListener('change', function(){ angleWrap.style.display = (actionEl.value==='translater')?'block':'none'; });
+  angleWrap.style.display = (actionEl.value==='translater')?'block':'none';
+
+  function renderList(){
+    movList.innerHTML = '';
+    movements.forEach(function(m,i){
+      const li = document.createElement('li');
+      const txt = document.createElement('div');
+      txt.innerHTML = `<strong>${m.action}</strong> — p=${m.puissance} ms=${m.duree}` + (m.action==='translater'?` angle=${m.angle}°`:``);
+      const actions = document.createElement('div'); actions.className='actions';
+      const del = document.createElement('button'); del.textContent='Supprimer'; del.className='ghost';
+      del.addEventListener('click', function(){ movements.splice(i,1); renderList(); });
+      actions.appendChild(del);
+      li.appendChild(txt); li.appendChild(actions);
+      movList.appendChild(li);
+    });
+    updateCode();
+  }
+
+  addBtn.addEventListener('click', function(){
+    const action = actionEl.value; const puissance = Number(puissanceEl.value)||0; const duree = Number(dureeEl.value)||1000; const angle = Number(angleEl.value)||0;
+    if(puissance < -100 || puissance > 100){ alert('Puissance : valeur entre -100 et 100'); return; }
+    if(duree < 1){ alert('Durée en ms (>=1)'); return; }
+    if(action==='translater' && (angle < -90 || angle > 90)){ if(!confirm('Angle > ±90° : risque mécanique, confirmer ?')) return; }
+    const mv = {action, puissance, duree}; if(action==='translater') mv.angle = angle; movements.push(mv); renderList();
+  });
+
+  clearBtn.addEventListener('click', function(){ if(confirm('Effacer la liste ?')){ movements=[]; renderList(); } });
+
+  function updateCode(){
+    const movCode = generateMovementsCode(movements);
+    const offsetsCode = generateOffsetsCode();
+    
+    // Crée le template avec les offsets dynamiques
+    const dynamicTemplateTop = `
+from microbit import *
+import music
+import utime
+
+# =====================================================
+# ================== OFFSETS SERVOS ===================
+# ==Retirer le # pour activer l'offset de votre ROVER==
+# =====================================================
+${offsetsCode}
+# =====================================================
+# ================== CONFIG SON =======================
+# =====================================================
+SOUND_PIN = pin16
+set_volume(255) # 0 to 255
+
+dist_mini = 4   # distance minimale de sécurité (cm)
+
+# =====================================================
+# ================== SON RADAR ========================
+# =====================================================
+BEEP_MIN_FREQ = 500
+BEEP_MAX_FREQ = 5000
+
+BEEP_DURATION = 40       # durée du bip (ms)
+BEEP_MIN_DELAY = 25     # objet proche
+BEEP_MAX_DELAY = 1000   # objet éloigné
+
+_last_beep_time = 0
+
+
+def radar_sound(distance):
+    """Bip radar proportionnel à la distance"""
+    global _last_beep_time
+    now = running_time()
+
+    # Silence au-delà de 250 cm
+    if distance > 250:
+        return
+
+    # Sécurité collision
+    if distance <= dist_mini:
+        set_motor(-100, -100)
+        sleep(100)
+        stop_motor()
+
+    # Clamp distance
+    d = max(dist_mini, min(250, distance))
+
+    # Fréquence inversement proportionnelle à la distance
+    freq = int(
+        BEEP_MIN_FREQ +
+        (250 - d) * (BEEP_MAX_FREQ - BEEP_MIN_FREQ) / 240
+    )
+
+    # Délai entre bips
+    delay = int(
+        BEEP_MIN_DELAY +
+        (d - 10) * (BEEP_MAX_DELAY - BEEP_MIN_DELAY) / 240
+    )
+
+    # Bip non bloquant
+    if now - _last_beep_time >= delay:
+        _last_beep_time = now
+        music.pitch(freq, BEEP_DURATION, pin=SOUND_PIN)
+
+
+# =====================================================
+# ================== ULTRASON =========================
+# =====================================================
+US_PIN = pin13
+US_PERIOD_MS = 100
+_last_us_time = 0
+
+
+def mesure_distance_us():
+    """Mesure distance ultrason (cm)"""
+    US_PIN.write_digital(0)
+    utime.sleep_us(2)
+    US_PIN.write_digital(1)
+    utime.sleep_us(10)
+    US_PIN.write_digital(0)
+
+    start = utime.ticks_us()
+    while US_PIN.read_digital() == 0:
+        if utime.ticks_diff(utime.ticks_us(), start) > 30000:
+            return 250
+
+    start = utime.ticks_us()
+    while US_PIN.read_digital() == 1:
+        if utime.ticks_diff(utime.ticks_us(), start) > 30000:
+            return 250
+
+    return max(dist_mini, int(utime.ticks_diff(utime.ticks_us(), start) / 58))
+
+
+# =====================================================
+# ================== LED SPIRALE ======================
+# =====================================================
+SPIRAL = [
+    (0,0),(1,0),(2,0),(3,0),(4,0),
+    (4,1),(4,2),(4,3),(4,4),
+    (3,4),(2,4),(1,4),(0,4),
+    (0,3),(0,2),(0,1),
+    (1,1),(2,1),(3,1),
+    (3,2),(3,3),
+    (2,3),(1,3),
+    (1,2),(2,2)
+]
+
+
+def affiche_spirale(d):
+    """Affichage distance sur LEDs"""
+    display.clear()
+    leds = int((250 - d) * 25 / 240)
+    for i in range(min(leds, 25)):
+        x, y = SPIRAL[i]
+        display.set_pixel(x, y, 9)
+
+
+# =====================================================
+# ================== MOTEURS ==========================
+# =====================================================
+M_LEFT_FWD, M_LEFT_BWD = pin1, pin12
+M_RIGHT_FWD, M_RIGHT_BWD = pin8, pin0
+
+
+def set_motor(l, r):
+    """Commande moteurs gauche / droite"""
+    l = max(-100, min(100, l)) * 10
+    r = max(-100, min(100, r)) * 10
+
+    M_LEFT_FWD.write_analog(l if l > 0 else 0)
+    M_LEFT_BWD.write_analog(-l if l < 0 else 0)
+    M_RIGHT_FWD.write_analog(r if r > 0 else 0)
+    M_RIGHT_BWD.write_analog(-r if r < 0 else 0)
+
+
+def stop_motor():
+    for p in (M_LEFT_FWD, M_LEFT_BWD, M_RIGHT_FWD, M_RIGHT_BWD):
+        p.write_digital(0)
+
+
+# =====================================================
+# ================== PCA9685 / SERVOS =================
+# =====================================================
+PCA_ADDR = 0x40
+LED0_ON_L = 0x06
+SERVO_MIN = 150
+SERVO_MAX = 600
+
+SERVO_FL, SERVO_RL, SERVO_FR, SERVO_RR, SERVO_MAST = 9, 11, 15, 13, 0
+servo_map = [SERVO_RL, SERVO_FL, SERVO_FR, SERVO_RR, SERVO_MAST]
+
+i2c_buf = bytearray(5)
+
+#offsets = [-4, -13, 12, -1, -6]
+
+
+def load_offsets():
+    try:
+        with open("offsets.txt") as f:
+            data = f.read().split(";")
+            for i in range(min(5, len(data))):
+                offsets[i] = int(data[i])
+    except:
+        save_offsets()
+
+
+def save_offsets():
+    try:
+        with open("offsets.txt", "w") as f:
+            f.write(";".join(str(x) for x in offsets))
+    except:
+        pass
+
+
+def get_offset(channel):
+    try:
+        return offsets[servo_map.index(channel)]
+    except:
+        return 0
+
+
+def pca_init():
+    i2c.init(freq=100000, sda=pin20, scl=pin19)
+    i2c.write(PCA_ADDR, bytes([0x00, 0x00]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0x10]))
+    i2c.write(PCA_ADDR, bytes([0xFE, 0x65]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0x80]))
+    i2c.write(PCA_ADDR, bytes([0x01, 0x04]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0xA1]))
+
+
+def set_servo(channel, angle):
+    angle = max(0, min(180, angle + get_offset(channel)))
+    pulse = SERVO_MIN + int(angle * (SERVO_MAX - SERVO_MIN) / 180)
+    base = LED0_ON_L + (channel << 2)
+
+    i2c_buf[0] = base
+    i2c_buf[1] = 0
+    i2c_buf[2] = 0
+    i2c_buf[3] = pulse & 0xFF
+    i2c_buf[4] = (pulse >> 8) & 0x0F
+
+    i2c.write(PCA_ADDR, i2c_buf)
+
+
+def center_servos():
+    for s in servo_map:
+        set_servo(s, 90)
+# =====================================================
+# ================== MOUVEMENTS SERVOS ================
+# =====================================================
+def rotate_servos():
+    """Rotation sur place"""
+    set_servo(SERVO_FL, 135)
+    set_servo(SERVO_RL, 45)
+    set_servo(SERVO_FR, 45)
+    set_servo(SERVO_RR, 135)
+
+
+def translater_servos(angle):
+    """Translation latérale"""
+    set_servo(SERVO_FL, 90 + angle)
+    set_servo(SERVO_RL, 90 + angle)
+    set_servo(SERVO_FR, 90 + angle)
+    set_servo(SERVO_RR, 90 + angle)
+    set_servo(SERVO_MAST, 90 - angle)
+
+
+# =====================================================
+# ================== CALIBRATION ======================
+# =====================================================
+def calibration_mode():
+    """Mode réglage offsets servos"""
+    display.show(Image.TARGET)
+    sleep(1000)
+    display.clear()
+
+    idx = 0
+    while True:
+        ch = servo_map[idx]
+        display.show(str(idx))
+        set_servo(ch, 90)
+
+        if button_a.is_pressed():
+            offsets[idx] += 1
+            sleep(150)
+
+        if button_b.is_pressed():
+            offsets[idx] -= 1
+            sleep(150)
+
+        if pin_logo.is_touched():
+            save_offsets()
+            idx += 1
+            sleep(300)
+            if idx >= 5:
+                display.show(Image.HAPPY)
+                sleep(500)
+                display.clear()
+                return
+
+
+def detect_calibration():
+    """Entrée calibration au démarrage"""
+    if pin_logo.is_touched():
+        calibration_mode()
+
+
+# =====================================================
+# ================ CONF_SEQUENCES =====================
+# =====================================================
+
+sequence_A = [("avancer", 100, 10000), ("tourner", -100, 1000)]
+sequence_B = [("translater", 100, 2000, 45)]
+
+queue = []
+index_auto = 0
+move_active = False
+move_start = 0
+move_dur = 0
+
+
+def start_move(act, pwr, dur, ang=0):
+    """Lance un mouvement"""
+    global move_active, move_start, move_dur
+    move_active = True
+    move_start = running_time()
+    move_dur = dur
+
+    if act == "avancer":
+        center_servos()
+        set_motor(pwr, pwr)
+
+    elif act == "tourner":
+        rotate_servos()
+        set_motor(-pwr, pwr)
+
+    elif act == "translater":
+        translater_servos(ang)
+        set_motor(pwr, pwr)
+
+
+def update_move():
+    """Arrêt automatique du mouvement"""
+    global move_active
+    if move_active and running_time() - move_start >= move_dur:
+        stop_motor()
+        move_active = False
+
+
+# =====================================================
+# ================== DEMARRAGE ========================
+# =====================================================
+load_offsets()
+print('offset', offsets)
+pca_init()
+detect_calibration()
+center_servos()
+`;
+    
+    // Ajouter seulement sequence_auto après le démarrage
+    const full = dynamicTemplateTop + "\n# =====================================================\n# ================ SEQUENCES_auto =====================\n# =====================================================\n" + movCode + "\n# =====================================================\n# ================== BOUCLE PRINCIPALE ================\n# =====================================================\nwhile True:\n    now = running_time()\n\n    # Lancement séquences manuelles\n    if button_a.was_pressed():\n        display.show(\"A\")\n        queue += sequence_A\n        stop_motor()\n        sleep(1500)\n\n    if button_b.was_pressed():\n        display.show(\"B\")\n        queue += sequence_B\n        stop_motor()\n        sleep(1500)\n\n    # Mesure distance + affichage + son\n    if now - _last_us_time >= US_PERIOD_MS:\n        _last_us_time = now\n        distance = mesure_distance_us()\n        affiche_spirale(distance)\n        radar_sound(distance)\n\n    # Gestion mouvements\n    update_move()\n\n    if not move_active:\n        if queue:\n            mv = queue.pop(0)\n        else:\n            if len(sequence_auto) > 0:\n                mv = sequence_auto[index_auto]\n                index_auto = (index_auto + 1) % len(sequence_auto)\n            else:\n                continue\n        start_move(*mv)";
+    codeArea.value = full;
+  }
+
+  // Ajouter l'écouteur d'événement pour le menu déroulant du robot
+  robotSelect.addEventListener('change', updateCode);
+
+  generateBtn.addEventListener('click', updateCode);
+  copyBtn.addEventListener('click', function(){ codeArea.select(); document.execCommand('copy'); copyBtn.textContent = 'Copié !'; setTimeout(()=>copyBtn.textContent='Copier le code',1200); });
+
+  downloadBtn.addEventListener('click', function(){ const blob = new Blob([document.documentElement.outerHTML], {type: 'text/html'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='rover_editor.html'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); });
+
+  movements = [ {action:'avancer', puissance:80, duree:2000}, {action:'tourner', puissance:-100, duree:1000}, {action:'translater', puissance:100, duree:1000, angle:45} ];
+  renderList();
+
+  // --- Triangle calculator init ---
+  (function(){
+    const sideA = document.getElementById('sideA');
+    const sideB = document.getElementById('sideB');
+    const sideC = document.getElementById('sideC');
+    const angleAlpha = document.getElementById('angleAlpha');
+    const angleBeta = document.getElementById('angleBeta');
+    const resetBtn = document.getElementById('resetTriangle');
+    const canvas = document.getElementById('triangleCanvas');
+    const ctx = canvas.getContext('2d');
+    let userInputs = new Set();
+    [sideA, sideB, sideC, angleAlpha, angleBeta].forEach(input => { input.addEventListener('input', function() { if (this.value !== '') { userInputs.add(this.id); calculateTriangle(); } else { userInputs.delete(this.id); } }); });
+    resetBtn.addEventListener('click', resetCalculator);
+    function resetCalculator(){ [sideA, sideB, sideC, angleAlpha, angleBeta].forEach(input=>{input.value='';}); userInputs.clear(); drawTriangle(); }
+    function calculateTriangle(){
+      let a = parseFloat(sideA.value) || 0; let b = parseFloat(sideB.value) || 0; let c = parseFloat(sideC.value) || 0; let alpha = parseFloat(angleAlpha.value) || 0; let beta = parseFloat(angleBeta.value) || 0;
+      const toRad = deg => deg * Math.PI / 180; const toDeg = rad => rad * 180 / Math.PI;
+      if (userInputs.has('sideA') && userInputs.has('sideB') && !userInputs.has('sideC')) { c = Math.sqrt(a*a + b*b); sideC.value = c.toFixed(2); }
+      else if (userInputs.has('sideA') && userInputs.has('sideC') && !userInputs.has('sideB')) { b = Math.sqrt(c*c - a*a); sideB.value = b.toFixed(2); }
+      else if (userInputs.has('sideB') && userInputs.has('sideC') && !userInputs.has('sideA')) { a = Math.sqrt(c*c - b*b); sideA.value = a.toFixed(2); }
+      if (a>0 && b>0) { alpha = toDeg(Math.atan(a/b)); beta = 90 - alpha; angleAlpha.value = alpha.toFixed(2); angleBeta.value = beta.toFixed(2); }
+      else if (a>0 && c>0) { alpha = toDeg(Math.asin(a/c)); beta = 90 - alpha; angleAlpha.value = alpha.toFixed(2); angleBeta.value = beta.toFixed(2); if(!userInputs.has('sideB')){ b = Math.sqrt(c*c - a*a); sideB.value = b.toFixed(2); } }
+      else if (b>0 && c>0) { beta = toDeg(Math.asin(b/c)); alpha = 90 - beta; angleAlpha.value = alpha.toFixed(2); angleBeta.value = beta.toFixed(2); if(!userInputs.has('sideA')){ a = Math.sqrt(c*c - b*b); sideA.value = a.toFixed(2); } }
+      if(alpha>0 && !isNaN(alpha) && !userInputs.has('angleBeta')){ beta = 90 - alpha; angleBeta.value = beta.toFixed(2); }
+      else if(beta>0 && !isNaN(beta) && !userInputs.has('angleAlpha')){ alpha = 90 - beta; angleAlpha.value = alpha.toFixed(2); }
+      if(alpha>0 && a>0){ if(!userInputs.has('sideB')){ b = a / Math.tan(toRad(alpha)); sideB.value = b.toFixed(2);} if(!userInputs.has('sideC')){ c = a / Math.sin(toRad(alpha)); sideC.value = c.toFixed(2);} }
+      else if(alpha>0 && b>0){ if(!userInputs.has('sideA')){ a = b * Math.tan(toRad(alpha)); sideA.value = a.toFixed(2);} if(!userInputs.has('sideC')){ c = b / Math.cos(toRad(alpha)); sideC.value = c.toFixed(2);} }
+      else if(alpha>0 && c>0){ if(!userInputs.has('sideA')){ a = c * Math.sin(toRad(alpha)); sideA.value = a.toFixed(2);} if(!userInputs.has('sideB')){ b = c * Math.cos(toRad(alpha)); sideB.value = b.toFixed(2);} }
+      else if(beta>0 && a>0){ if(!userInputs.has('sideB')){ b = a * Math.tan(toRad(beta)); sideB.value = b.toFixed(2);} if(!userInputs.has('sideC')){ c = a / Math.cos(toRad(beta)); sideC.value = c.toFixed(2);} }
+      else if(beta>0 && b>0){ if(!userInputs.has('sideA')){ a = b / Math.tan(toRad(beta)); sideA.value = a.toFixed(2);} if(!userInputs.has('sideC')){ c = b / Math.sin(toRad(beta)); sideC.value = c.toFixed(2);} }
+      else if(beta>0 && c>0){ if(!userInputs.has('sideA')){ a = c * Math.cos(toRad(beta)); sideA.value = a.toFixed(2);} if(!userInputs.has('sideB')){ b = c * Math.sin(toRad(beta)); sideB.value = b.toFixed(2);} }
+      drawTriangle(a,b,c,alpha,beta);
+    }
+    function drawTriangle(a=0,b=0,c=0,alpha=0,beta=0){
+      const width = canvas.width; const height = canvas.height; const padding = 30; ctx.clearRect(0,0,width,height);
+      if((a===0 && b===0 && c===0) || (a>=c && b>=c)){ ctx.font='14px Arial'; ctx.fillStyle='#666'; ctx.textAlign='center'; ctx.fillText('Entrez au moins deux valeurs', width/2, height/2 - 10); ctx.fillText('pour afficher le triangle', width/2, height/2 + 10); return; }
+      const maxDim = Math.max(a,b,c);
+      const scale = Math.min((width-2*padding)/Math.max(a,b*0.8),(height-2*padding)/Math.max(b,a*0.8));
+      const aScaled = a*scale; const bScaled = b*scale;
+      const x0 = padding; const y0 = height - padding; const x1 = x0 + bScaled; const y1 = y0; const x2 = x0; const y2 = y0 - aScaled;
+      ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.lineTo(x2,y2); ctx.closePath(); ctx.strokeStyle='#3498db'; ctx.lineWidth=2; ctx.stroke();
+      ctx.font='12px Arial'; ctx.fillStyle='#000'; ctx.textAlign='center'; if(a>0) ctx.fillText(`${a.toFixed(1)} mm`, x0-10, (y0+y2)/2); if(b>0) ctx.fillText(`${b.toFixed(1)} mm`, (x0+x1)/2, y0+15); if(c>0){ ctx.save(); ctx.translate((x1+x2)/2, (y1+y2)/2); ctx.rotate(-Math.atan2(a,b)); ctx.fillText(`${c.toFixed(1)} mm`, 0, -5); ctx.restore(); }
+      const angleMarkSize = 10; ctx.beginPath(); ctx.moveTo(x1-angleMarkSize,y1); ctx.lineTo(x1-angleMarkSize,y1-angleMarkSize); ctx.lineTo(x1,y1-angleMarkSize); ctx.strokeStyle='#e74c3c'; ctx.stroke();
+      if(alpha>0){ const alphaX = x0+20; const alphaY = y0-10; ctx.beginPath(); ctx.arc(alphaX, alphaY, 15, 0, Math.PI*2); ctx.strokeStyle='#27ae60'; ctx.stroke(); ctx.fillText(`α = ${alpha.toFixed(1)}°`, alphaX, alphaY+4); }
+      if(beta>0){ const betaX = x1-25; const betaY = y1-20; ctx.beginPath(); ctx.arc(betaX, betaY, 15,0,Math.PI*2); ctx.strokeStyle='#8e44ad'; ctx.stroke(); ctx.fillText(`β = ${beta.toFixed(1)}°`, betaX, betaY+4); }
+    }
+    drawTriangle();
+    // example triangle
+    (function drawExampleTriangle(){ const canvasE = document.getElementById('exampleTriangle'); const ctxE = canvasE.getContext('2d'); const width = canvasE.width; const height = canvasE.height; const padding=40; ctxE.clearRect(0,0,width,height); const triangleSize=80; const x0=padding; const y0=height-padding; const x1=x0+triangleSize*1.2; const y1=y0; const x2=x0; const y2=y0-triangleSize*0.8; ctxE.beginPath(); ctxE.moveTo(x0,y0); ctxE.lineTo(x1,y1); ctxE.lineTo(x2,y2); ctxE.closePath(); ctxE.strokeStyle='#666'; ctxE.lineWidth=1.5; ctxE.stroke(); ctxE.font='12px Arial'; ctxE.fillStyle='#333'; ctxE.textAlign='center'; const angleMarkSize=8; ctxE.beginPath(); ctxE.moveTo(x1-angleMarkSize,y1); ctxE.lineTo(x1-angleMarkSize,y1-angleMarkSize); ctxE.lineTo(x1,y1-angleMarkSize); ctxE.strokeStyle='#e74c3c'; ctxE.stroke(); ctxE.fillText('a', x0-10, (y0+y2)/2 - 5); ctxE.fillText('b', (x0+x1)/2, y0+15); ctxE.save(); ctxE.translate((x1+x2)/2 -5, (y1+y2)/2 -5); ctxE.rotate(-Math.atan2(triangleSize*0.8, triangleSize*1.2)); ctxE.fillText('c',0,0); ctxE.restore(); ctxE.beginPath(); ctxE.arc(x0+15, y0-10, 12,0,Math.PI*2); ctxE.strokeStyle='#27ae60'; ctxE.stroke(); ctxE.fillText('α', x0+15, y0-7); ctxE.beginPath(); ctxE.arc(x1-15, y1-15,12,0,Math.PI*2); ctxE.strokeStyle='#8e44ad'; ctxE.stroke(); ctxE.fillText('β', x1-15, y1-12); ctxE.font='10px Arial'; ctxE.fillStyle='#666'; ctxE.textAlign='left'; const legendY=15; let legendX=120; ctxE.fillText('a = côté opposé à α', legendX, legendY); ctxE.fillText('b = côté adjacent à α', legendX, legendY+15); ctxE.fillText('c = hypoténuse', legendX, legendY+30); ctxE.fillStyle='#27ae60'; ctxE.fillText('α = angle opposé à a', legendX, legendY+50); ctxE.fillStyle='#8e44ad'; ctxE.fillText('β = angle opposé à b', legendX, legendY+65); ctxE.fillStyle='#e74c3c'; ctxE.fillText('□ = angle droit (90°)', legendX, legendY+80); })();
+  })();
+}
+// Éléments du formulaire de rotation
+const angleInput = document.getElementById("angleInput");        // en degrés
+const speedInput = document.getElementById("speedInput");        // mm/s
+const diameterInput = document.getElementById("diameterInput");  // diamètre en mm
+const timeResult = document.getElementById("timeResult");        // résultat en ms
+const timeInSecondsEl = document.getElementById("timeInSeconds");
+
+// Fonction pour formater le temps en secondes avec 1 décimale
+function formatTime(ms) {
+  if (!ms && ms !== 0) return '';
+  const seconds = ms / 1000;
+  return seconds.toFixed(1).replace(/\.?0+$/, '') + 's';
+}
+
+// Fonction pour calculer le temps de rotation
+function calculateTimeForAngle() {
+  // Récupération des valeurs
+  const angle = parseFloat(angleInput.value) || 0;
+  const speed = parseFloat(speedInput.value) || 0;
+  const diameter = parseFloat(diameterInput.value) || 0;
+  
+  // Vérification des entrées
+  if (angle <= 0 || speed <= 0 || diameter <= 0) {
+    timeResult.value = "";
+    if (timeInSecondsEl) timeInSecondsEl.textContent = "";
+    return;
+  }
+  
+  // Calcul du temps de rotation
+  const radius = diameter / 2;  // Rayon en mm
+  const circumference = 2 * Math.PI * radius;  // Circonférence en mm
+  const distance = (angle / 360) * circumference;  // Distance à parcourir par la roue en mm
+  const timeInSeconds = distance / speed;  // Temps en secondes
+  const timeInMs = Math.round(timeInSeconds * 1000);  // Conversion en millisecondes
+  
+  // Mise à jour de l'interface
+  timeResult.value = timeInMs;
+  if (timeInSecondsEl) timeInSecondsEl.textContent = `(${formatTime(timeInMs)})`;
+}
+
+// Ajout des écouteurs d'événements pour le calcul automatique
+[angleInput, speedInput, diameterInput].forEach(input => {
+  if (input) {
+    input.addEventListener('input', calculateTimeForAngle);
+    input.addEventListener('change', calculateTimeForAngle);
+  }
+});
+
+// Calcul initial au chargement de la page
+document.addEventListener('DOMContentLoaded', () => {
+  // S'assurer que les éléments sont chargés
+  if (angleInput && speedInput && diameterInput) {
+    // Définir des valeurs par défaut si vides
+    if (!angleInput.value) angleInput.value = '90';
+    if (!speedInput.value) speedInput.value = '100';
+    if (!diameterInput.value) diameterInput.value = '250';
+    
+    // Lancer le calcul initial
+    setTimeout(calculateTimeForAngle, 100);
+  }
+});
+</script>
+</body>
+</html>
