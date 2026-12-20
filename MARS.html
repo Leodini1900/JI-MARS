@@ -237,6 +237,7 @@
     <h1 id="appTitle" tabindex="-1">Rover — Éditeur interactif des mouvements</h1>
     <a class="btn guide" href="Guide%20JI.pdf" target="_blank" rel="noopener">📄 Guide JI (PDF)</a>
   </header>
+  <p id="sessionAccessMsg" class="msg warn" role="status"></p>
 
   <ul class="jump" aria-label="Aller à une étape">
     <li><a href="#sec-rover">1 · Mon rover</a></li>
@@ -877,6 +878,7 @@ while True:
      1. Porte d'entrée : checklist → consignes → mot de passe
      ====================================================================== */
   const PASSWORD = 'Esme120ans';
+  const SESSION_ACCESS_KEY = 'mars-session-access';
   const CHECKLIST = [
     "Brancher le servo (1) 'Front Left' sur SV9",
     "Brancher le servo (0) 'Rear Left' sur SV11",
@@ -936,6 +938,29 @@ while True:
     if (!dlgPwd.open) dlgPwd.showModal();
     pwdInput.focus();
   }
+  function rememberSessionAccess() {
+    try {
+      window.sessionStorage.setItem(SESSION_ACCESS_KEY, 'granted');
+    } catch {
+      setMsg($('sessionAccessMsg'), 'Mot de passe validé, mais le navigateur ne permet pas de mémoriser l’accès pour cette session.', 'warn');
+    }
+  }
+  function hasSessionAccess() {
+    try {
+      return window.sessionStorage.getItem(SESSION_ACCESS_KEY) === 'granted';
+    } catch {
+      return false;
+    }
+  }
+  function enterApp() {
+    step = 'done';
+    if (dlgPwd.open) dlgPwd.close();
+    gate.hidden = true;
+    app.hidden = false;
+    $('appTitle').focus();
+    window.scrollTo(0, 0);
+    initApp();
+  }
   list.addEventListener('change', () => { if (updateProgress() && step === 'checklist') openRules(); });
   updateProgress();
 
@@ -957,13 +982,8 @@ while True:
   $('pwdForm').addEventListener('submit', (e) => {
     e.preventDefault();
     if (pwdInput.value === PASSWORD) {
-      step = 'done';
-      dlgPwd.close();
-      gate.hidden = true;
-      app.hidden = false;
-      $('appTitle').focus();
-      window.scrollTo(0, 0);
-      initApp();
+      rememberSessionAccess();
+      enterApp();
     } else {
       step = 'pwd-pending';
       dlgPwd.close();
@@ -1767,6 +1787,8 @@ while True:
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+
+  if (hasSessionAccess()) enterApp();
 })();
 </script>
 </body>
