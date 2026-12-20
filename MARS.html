@@ -465,12 +465,13 @@
       <button type="button" class="btn ghost" id="simCloseBtn" aria-label="Fermer la simulation">Fermer</button>
     </div>
     <div class="dlg-body">
-      <p id="simDescription">Cette fenêtre reste ouverte pendant que vous ajoutez ou modifiez les mouvements. Déplacez-la par son en-tête ou redimensionnez-la depuis son coin inférieur droit. Un rover part du côté choisi et se dirige vers le centre bleu.</p>
+      <p id="simDescription">Cette fenêtre reste ouverte pendant que vous ajoutez ou modifiez les mouvements. Déplacez-la par son en-tête ou redimensionnez-la depuis son coin inférieur droit. Le tracé suit la séquence automatique du code; un rover part du côté choisi vers le centre bleu.</p>
       <div class="grid sm" style="margin-bottom:14px">
+        <div class="field"><label for="simDiameter">Diamètre du cercle circonscrit</label><div class="unit"><input id="simDiameter" type="number" min="500" max="200000" step="100" value="40000" inputmode="numeric"><span>mm</span></div><span class="hint">Dimension extérieure de l'arène.</span></div>
+        <div class="field"><label for="simSideCount">Nombre de côtés</label><input id="simSideCount" type="number" min="3" max="32" step="1" value="8" inputmode="numeric"></div>
         <div class="field"><label for="simStartSide">Côté de départ du rover</label><select id="simStartSide"><option value="0">Côté 1</option><option value="1">Côté 2</option><option value="2">Côté 3</option><option value="3">Côté 4</option><option value="4">Côté 5</option><option value="5">Côté 6</option><option value="6">Côté 7</option><option value="7">Côté 8</option></select></div>
-        <div class="field"><label for="simSequence">Séquence du code à simuler</label><select id="simSequence"><option value="sequence_auto">Séquence automatique</option><option value="sequence_A">Démo du bouton A</option><option value="sequence_B">Démo du bouton B</option></select></div>
       </div>
-      <p class="small muted">Arène de référence : 4 000 mm entre sommets opposés. La valeur de 250 mm du diamètre de rotation sert à représenter le gabarit des rovers, pas la taille de l'arène. La grille fait 200 mm par case. La distance est estimée à partir des mesures de performance (100 % : 1 257 mm en 10 s). La simulation ne reproduit pas les capteurs, les délais ni les glissements réels.</p>
+      <p class="small muted">La grille fait 200 mm par case. La valeur de 250 mm du diamètre de rotation sert à représenter le gabarit des rovers, pas la taille de l'arène. La distance est estimée à partir des mesures de performance (100 % : 1 257 mm en 10 s). La simulation ne reproduit pas les capteurs, les délais ni les glissements réels.</p>
       <div class="sim-layout">
         <svg id="simArena" class="sim-arena" viewBox="0 0 680 620" role="img" aria-label="Arène octogonale avec la trajectoire d'un rover"></svg>
         <aside class="sim-aside" aria-label="Outils et légende de la simulation">
@@ -1382,7 +1383,6 @@ while True:
 
   /* ---------------------- Simulation de l'arène ---------------------- */
   const SIM_GRID = 200;
-  const SIM_ARENA_DIAMETER = 4000;
   const SIM_VIEW = { cx: 310, cy: 300, radius: 260 };
   const SIM_ROVER_COLOR = '#0066b1';
   const SIM_OBSTACLE_COLOR = '#e05252';
@@ -1427,9 +1427,9 @@ while True:
     return Math.sign(power) * distance * duration / 10000;
   }
 
-  function octagonVertices(radius) {
-    return Array.from({ length: 8 }, (_, i) => {
-      const angle = -Math.PI / 2 + i * Math.PI / 4;
+  function polygonVertices(radius, sides) {
+    return Array.from({ length: sides }, (_, i) => {
+      const angle = -Math.PI / 2 + i * 2 * Math.PI / sides;
       return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
     });
   }
@@ -1471,7 +1471,7 @@ while True:
     const layer = $('simObstacleLayer');
     if (!layer) return;
     layer.replaceChildren();
-    const scale = SIM_VIEW.radius / (SIM_ARENA_DIAMETER / 2);
+    const scale = SIM_VIEW.radius / (num($('simDiameter')) / 2);
     const diameter = Math.max(1, num($('rotDiam')));
     const strokes = simActiveStroke ? simObstacles.concat([simActiveStroke]) : simObstacles;
     strokes.forEach((stroke) => {
@@ -1534,10 +1534,17 @@ while True:
       renderSimulator();
     });
     $('simCloseBtn').addEventListener('click', () => dialog.close());
-    ['simStartSide', 'simSequence'].forEach((id) => {
-      $(id).addEventListener('input', renderSimulator);
-      $(id).addEventListener('change', renderSimulator);
+    ['simDiameter', 'simSideCount'].forEach((id) => {
+      $(id).addEventListener('input', () => {
+        updateStartSides();
+        renderSimulator();
+      });
+      $(id).addEventListener('change', () => {
+        updateStartSides();
+        renderSimulator();
+      });
     });
+    $('simStartSide').addEventListener('change', renderSimulator);
     $('rotDiam').addEventListener('input', () => {
       renderSimulator();
     });
@@ -1573,13 +1580,15 @@ while True:
       renderSimulator();
     });
     function pointFromEvent(event) {
+      const diameter = num($('simDiameter'));
+      const sides = Number($('simSideCount').value);
       const screen = svg.createSVGPoint();
       screen.x = event.clientX;
       screen.y = event.clientY;
       const local = screen.matrixTransform(svg.getScreenCTM().inverse());
-      const scale = SIM_VIEW.radius / (SIM_ARENA_DIAMETER / 2);
+      const scale = SIM_VIEW.radius / (diameter / 2);
       const point = { x: (local.x - SIM_VIEW.cx) / scale, y: (local.y - SIM_VIEW.cy) / scale };
-      return pointInPolygon(point, octagonVertices(SIM_ARENA_DIAMETER / 2)) ? point : null;
+      return pointInPolygon(point, polygonVertices(diameter / 2, sides)) ? point : null;
     }
     function stopDrawing() {
       window.removeEventListener('pointermove', continueDrawing);
@@ -1618,20 +1627,38 @@ while True:
     });
   }
 
+  function updateStartSides() {
+    const sideCount = Number($('simSideCount').value);
+    const select = $('simStartSide');
+    const previousSide = Number(select.value);
+    select.replaceChildren();
+    if (!Number.isInteger(sideCount) || sideCount < 3 || sideCount > 32) return;
+    for (let side = 0; side < sideCount; side++) {
+      const option = document.createElement('option');
+      option.value = String(side);
+      option.textContent = 'Côté ' + (side + 1);
+      select.appendChild(option);
+    }
+    select.value = String(Math.min(Number.isInteger(previousSide) ? previousSide : 0, sideCount - 1));
+  }
+
   function renderSimulator() {
-    const diameter = SIM_ARENA_DIAMETER;
+    const diameter = num($('simDiameter'));
+    const sides = Number($('simSideCount').value);
     const wheelbase = num($('rotDiam'));
     const startSide = parseInt($('simStartSide').value, 10);
     const svg = $('simArena');
     svg.replaceChildren();
-    if (!(wheelbase > 0) || !Number.isInteger(startSide) || startSide < 0 || startSide > 7) {
-      setMsg($('simStatus'), 'Le diamètre de rotation du rover doit être supérieur à 0 pour calculer les virages.', 'err');
+    if (!(diameter >= 500 && diameter <= 200000) ||
+        !Number.isInteger(sides) || sides < 3 || sides > 32 ||
+        !(wheelbase > 0) || !Number.isInteger(startSide) || startSide < 0 || startSide >= sides) {
+      setMsg($('simStatus'), 'Vérifiez le diamètre de l’arène (500 à 200 000 mm), le nombre de côtés (3 à 32), le côté de départ et le diamètre de rotation du rover.', 'err');
       return;
     }
 
     const worldRadius = diameter / 2;
     const scale = SIM_VIEW.radius / worldRadius;
-    const vertices = octagonVertices(worldRadius);
+    const vertices = polygonVertices(worldRadius, sides);
     const toScreen = (point) => ({ x: SIM_VIEW.cx + point.x * scale, y: SIM_VIEW.cy + point.y * scale });
     const screenVertices = vertices.map(toScreen);
     const polygonPoints = screenVertices.map((p) => p.x + ',' + p.y).join(' ');
@@ -1656,10 +1683,10 @@ while True:
     svg.appendChild(obstacleGroup);
     renderObstacleLayer();
 
-    const sequenceName = $('simSequence').value;
+    const sequenceName = 'sequence_auto';
     const parsed = parseSequence($('codeArea').value, sequenceName);
-    const radius = worldRadius * Math.cos(Math.PI / 8) - Math.min(150, worldRadius / 4);
-    const angle = -Math.PI / 2 + (startSide + 0.5) * Math.PI / 4;
+    const radius = worldRadius * Math.cos(Math.PI / sides) - Math.min(150, worldRadius / 4);
+    const angle = -Math.PI / 2 + (startSide + 0.5) * 2 * Math.PI / sides;
     const start = { x: radius * Math.cos(angle), y: radius * Math.sin(angle), heading: angle + Math.PI };
     const result = simulateRover(start, parsed.moves, wheelbase, vertices);
 
@@ -1686,7 +1713,8 @@ while True:
     pathGroup.appendChild(svgEl('circle', { cx: screenEnd.x, cy: screenEnd.y, r: 5, fill: '#fff', stroke: SIM_ROVER_COLOR, 'stroke-width': 2 }));
     svg.appendChild(pathGroup);
     svg.appendChild(svgEl('circle', { cx: SIM_VIEW.cx, cy: SIM_VIEW.cy, r: 7, fill: '#1689e5', stroke: '#fff', 'stroke-width': 2 }));
-    svg.appendChild(svgEl('title', {}, 'Arène octogonale de ' + diameter + ' mm de diamètre, grille de 200 mm'));
+    svg.setAttribute('aria-label', 'Arène régulière de ' + sides + ' côtés et ' + diameter + ' mm de diamètre avec la trajectoire d’un rover');
+    svg.appendChild(svgEl('title', {}, 'Arène de ' + sides + ' côtés, cercle circonscrit de ' + diameter + ' mm, grille de 200 mm'));
 
     const legend = $('simLegend');
     legend.replaceChildren();
