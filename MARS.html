@@ -61,6 +61,7 @@
   .btn.danger{background:#fff; color:var(--err); border-color:var(--err)}
   .btn.danger:hover{background:#fdecea}
   .btn.guide{background:var(--blue); border-color:var(--blue)}
+  .btn:disabled{opacity:.5; cursor:not-allowed; filter:grayscale(.35)}
   .btns{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
 
   /* ---------- Formulaires ---------- */
@@ -124,11 +125,14 @@
   }
   dialog[open]{display:flex; flex-direction:column}
   dialog::backdrop{background:rgba(0,20,50,.7)}
+  dialog.calib-dialog{width:min(920px,95vw); max-height:92vh}
   .dlg-head{padding:18px 22px 0}
   .dlg-body{padding:6px 22px; overflow-y:auto; flex:1 1 auto}
   .dlg-foot{padding:6px 22px 18px; border-top:1px solid var(--soft)}
   ul.rules{margin:0; padding-left:1.2em}
   ul.rules li{margin:0 0 .6em}
+  ol.calib-steps{margin:0; padding-left:1.4em}
+  ol.calib-steps li{margin:0 0 .8em; padding-left:.2em}
 
   /* ---------- Éditeur de mouvements ---------- */
   ol.mv{list-style:none; margin:0; padding:0; display:grid; gap:8px}
@@ -229,6 +233,23 @@
   </form>
 </dialog>
 
+<dialog id="dlgCalib" class="calib-dialog" aria-labelledby="calibTitle" aria-describedby="calibDescription">
+  <div class="dlg-head"><h2 id="calibTitle">Étalonner les offsets du rover</h2></div>
+  <div class="dlg-body">
+    <p id="calibDescription">Les offsets corrigent les petites différences entre les positions théoriques commandées et les positions mécaniques réelles des servomoteurs. Si le rover dévie encore après avoir choisi le bon modèle, vous pouvez les ajuster depuis le programme de la micro:bit.</p>
+    <p class="callout"><strong>Avant de commencer :</strong> vérifiez que le code contient les offsets du bon rover. Si un ancien fichier <code>offsets.txt</code> est présent sur la micro:bit, il remplace les valeurs du code. Supprimez-le pour repartir des valeurs du modèle sélectionné. Placez le rover sur un support stable, roues motrices dégagées.</p>
+    <ol class="calib-steps">
+      <li>Transférez le programme sur la micro:bit. Pour entrer dans le réglage, maintenez le logo micro:bit touché pendant le redémarrage, jusqu'à voir la cible sur l'écran.</li>
+      <li>Un numéro de servo s'affiche. L'ordre est : <strong>0</strong> arrière gauche, <strong>1</strong> avant gauche, <strong>2</strong> avant droit, <strong>3</strong> arrière droit, <strong>4</strong> mât.</li>
+      <li>Le programme envoie au servo la consigne centrale (90°), corrigée par son offset actuel. Observez la roue correspondante (ou l'orientation du mât pour le numéro 4) : appuyez brièvement sur <strong>A</strong> pour augmenter l'offset de 1, ou sur <strong>B</strong> pour le diminuer de 1. Faites de petits ajustements jusqu'à obtenir l'alignement souhaité.</li>
+      <li>Touchez le logo micro:bit pour enregistrer la valeur et passer au servo suivant. Répétez pour les cinq servos; à la fin, le visage souriant confirme que le réglage est terminé.</li>
+      <li>Redémarrez normalement et testez le rover sur une surface dégagée. Les valeurs sont enregistrées dans <code>offsets.txt</code>; elles seront prioritaires sur les offsets du code jusqu'à la suppression de ce fichier.</li>
+    </ol>
+    <p class="small muted">Le réglage agit sur les positions des servomoteurs, pas sur la vitesse des moteurs. Ajustez un servo à la fois; ne forcez pas les roues ni les servos à la main lorsqu'ils sont alimentés.</p>
+  </div>
+  <div class="dlg-foot"><button type="button" class="btn ghost" id="calibCloseBtn">Fermer la notice</button></div>
+</dialog>
+
 <!-- ===================== APPLICATION ===================== -->
 <div id="app" class="wrap" hidden>
 
@@ -272,6 +293,9 @@
       <span class="hint">Le nom est indiqué sur la carte d'identité de votre boîte.</span>
     </div>
     <p id="modelMsg" class="msg warn" role="status"></p>
+    <div class="btns" id="calibActions" hidden>
+      <button type="button" class="btn ghost" id="calibOpenBtn">🔧 Le rover dévie encore ? Notice d'étalonnage</button>
+    </div>
 
     <details class="acc" style="margin-top:16px">
       <summary>Voir le tableau des offsets de tous les rovers</summary>
@@ -398,7 +422,7 @@
   <section id="sec-editor" class="card" aria-labelledby="edTitle">
     <div class="sim-editor-heading">
       <h2 id="edTitle">3 · Éditeur de mouvements</h2>
-      <button type="button" class="btn guide" id="simOpenBtn">🚀 Ouvrir la simulation</button>
+      <button type="button" class="btn guide" id="simOpenBtn" disabled>🚀 Ouvrir la simulation</button>
     </div>
     <div class="split">
       <form id="mvForm" novalidate>
@@ -1002,6 +1026,7 @@ while True:
     if (started) return;
     started = true;
     initModel();
+    initCalibrationNotice();
     initPerf();
     initSpeed();
     initTriangle();
@@ -1066,11 +1091,22 @@ while True:
     renderModelMsg();
   }
   function renderModelMsg() {
+    $('simOpenBtn').disabled = !currentModel;
+    $('calibActions').hidden = !currentModel;
     if (!currentModel) {
-      setMsg($('modelMsg'), '⚠️ Aucun rover choisi : les offsets restent à 0 et le rover risque de ne pas avancer droit.', 'warn');
+      setMsg($('modelMsg'), 'Choisissez d’abord le modèle inscrit sur votre rover. Chaque modèle a ses propres offsets : ils compensent les écarts entre la consigne du programme et la position mécanique réelle des servomoteurs, pour aligner les roues et limiter la dérive. La simulation reste désactivée jusque-là.', 'warn');
     } else {
-      setMsg($('modelMsg'), '✔ ' + currentModel + ' : ' + offsetsLine() + ' — ajouté automatiquement au code.', 'ok');
+      setMsg($('modelMsg'), '✔ Rover ' + currentModel + ' sélectionné. Ses offsets compensent les petits écarts mécaniques des servomoteurs afin d’aligner les roues et réduire la dérive; ils sont intégrés au code.', 'ok');
     }
+  }
+
+  function initCalibrationNotice() {
+    const dialog = $('dlgCalib');
+    $('calibOpenBtn').addEventListener('click', () => {
+      if (currentModel && !dialog.open) dialog.showModal();
+    });
+    $('calibCloseBtn').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => $('calibOpenBtn').focus());
   }
 
   /* ---------------------- Graphique de performance (SVG) ---------------------- */
