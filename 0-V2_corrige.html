@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="fr">
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rover M.A.R.S — Éditeur de mouvements (V2)</title>
+<style>
+  :root{
+    --blue:#002D62; --blue2:#0066B1; --yellow:#FFD200;
+    --ink:#2b2f33; --muted:#55606b; --line:#8a94a0; --soft:#d9e0e8;
+    --bg:#f2f5f9; --ok:#14683f; --warn:#7a4f00; --err:#b42318; --radius:12px;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:1rem; line-height:1.55;
+  }
+  .wrap{max-width:1100px; margin:0 auto; padding:clamp(12px,3vw,28px)}
+  .wrap.narrow{max-width:680px}
+  h1,h2,h3,h4{color:var(--blue); line-height:1.25; margin:0 0 .5em}
+  h1{font-size:clamp(1.4rem,4.6vw,2.1rem)}
+  h2{font-size:clamp(1.2rem,3.6vw,1.5rem)}
+  h3{font-size:1.1rem}
+  p{margin:0 0 .8em}
+  a{color:var(--blue2)}
+  code{background:#eaf2fb; color:#0b3b6b; padding:.1em .4em; border-radius:4px; font-size:.95em; overflow-wrap:anywhere}
+  .muted{color:var(--muted)}
+  .small{font-size:.9rem}
+  :focus-visible{outline:3px solid #e69500; outline-offset:2px}
+
+  /* ---------- Cartes ---------- */
+  .card{
+    background:#fff; border-radius:var(--radius); border-left:5px solid var(--blue);
+    padding:clamp(14px,3vw,24px); margin:0 0 20px; box-shadow:0 2px 10px rgba(0,30,70,.08);
+  }
+  .eyebrow{font-size:.85rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--blue2); margin-bottom:.3em}
+
+  /* ---------- En-tête ---------- */
+  .top{display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; margin-bottom:14px}
+  .top img{height:56px; width:auto; max-width:40vw}
+  .top h1{margin:0; flex:1 1 260px}
+  .jump{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; padding:0; list-style:none}
+  .jump a{
+    display:inline-flex; align-items:center; min-height:44px; padding:6px 14px; border-radius:999px;
+    background:#fff; border:1px solid var(--soft); text-decoration:none; font-weight:600; color:var(--blue);
+  }
+  .jump a:hover{border-color:var(--blue2)}
+
+  /* ---------- Boutons ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    min-height:44px; padding:8px 16px; border-radius:8px; border:2px solid var(--blue2);
+    background:var(--blue2); color:#fff; font:inherit; font-weight:600; cursor:pointer; text-decoration:none;
+  }
+  .btn:hover{background:#00548f; border-color:#00548f}
+  .btn.ghost{background:#fff; color:var(--blue2)}
+  .btn.ghost:hover{background:#eaf2fb}
+  .btn.danger{background:#fff; color:var(--err); border-color:var(--err)}
+  .btn.danger:hover{background:#fdecea}
+  .btn.guide{background:var(--blue); border-color:var(--blue)}
+  .btns{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
+
+  /* ---------- Formulaires ---------- */
+  .grid{display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+  .grid.sm{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+  .field label{display:block; font-weight:600; margin:0 0 4px}
+  .field .hint{display:block; font-size:.88rem; color:var(--muted); margin-top:4px}
+  input[type=number],input[type=password],select,textarea{
+    width:100%; min-height:44px; padding:8px 12px; font:inherit; font-size:16px; color:var(--ink);
+    background:#fff; border:1px solid var(--line); border-radius:8px;
+  }
+  input.auto{background:#eef6ff; border-style:dashed; border-color:var(--blue2)}
+  .unit{position:relative}
+  .unit input{padding-right:3.6rem}
+  .unit span{position:absolute; right:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; font-size:.9rem}
+  .check{display:flex; gap:10px; align-items:flex-start; padding:10px 0; cursor:pointer}
+  .check input{width:24px; height:24px; flex:none; margin:2px 0 0}
+
+  /* ---------- Messages ---------- */
+  .msg{margin:12px 0 0; padding:10px 14px; border-radius:8px; background:#eef6ff; color:#0b3b6b; font-size:.95rem}
+  .msg:empty{display:none}
+  .msg.err{background:#fdecea; color:var(--err)}
+  .msg.ok{background:#e8f5ee; color:var(--ok)}
+  .msg.warn{background:#fff4dc; color:var(--warn)}
+
+  /* ---------- Sections repliables (natif) ---------- */
+  details.acc{border:1px solid var(--soft); border-radius:10px; margin:0 0 12px; background:#fff}
+  details.acc>summary{
+    list-style:none; cursor:pointer; min-height:48px; padding:12px 16px; font-weight:700; color:var(--blue);
+    display:flex; align-items:center; justify-content:space-between; gap:12px; border-radius:10px;
+  }
+  details.acc>summary::-webkit-details-marker{display:none}
+  details.acc>summary::after{content:"▾"; transition:transform .2s}
+  details.acc[open]>summary{border-bottom:1px solid var(--soft); border-bottom-left-radius:0; border-bottom-right-radius:0}
+  details.acc[open]>summary::after{transform:rotate(180deg)}
+  details.acc>.acc-body{padding:16px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important; scroll-behavior:auto!important}}
+
+  /* ---------- Parcours ---------- */
+  ol.steps{list-style:none; counter-reset:s; margin:0 0 12px; padding:0; display:grid; gap:10px}
+  ol.steps li{counter-increment:s; display:flex; gap:12px; align-items:flex-start}
+  ol.steps li::before{
+    content:counter(s); flex:none; width:32px; height:32px; border-radius:50%;
+    background:var(--blue); color:#fff; font-weight:700; display:grid; place-items:center;
+  }
+  .callout{background:#fff9e0; border-left:5px solid var(--yellow); border-radius:8px; padding:10px 14px; margin:12px 0 0}
+
+  /* ---------- Checklist de connexion ---------- */
+  .checklist{list-style:none; margin:14px 0; padding:0; display:grid; gap:8px}
+  .checklist li{border:1px solid var(--soft); border-radius:10px; background:#fff}
+  .checklist label{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; cursor:pointer; min-height:48px}
+  .checklist input{width:24px; height:24px; flex:none; margin:1px 0 0}
+  .wire{display:inline-flex; align-items:center; gap:6px; margin:2px 10px 2px 0; font-weight:700; white-space:nowrap}
+  .sw{display:inline-block; width:16px; height:16px; border-radius:4px; border:1px solid rgba(0,0,0,.35)}
+  .sw.brown{background:#7b4a22} .sw.yellow{background:#ffd200}
+
+  /* ---------- Fenêtres (consignes, mot de passe) ---------- */
+  dialog{
+    border:0; border-radius:14px; padding:0; width:min(560px,94vw); max-height:90vh; color:var(--ink);
+    box-shadow:0 20px 60px rgba(0,0,0,.4);
+  }
+  dialog[open]{display:flex; flex-direction:column}
+  dialog::backdrop{background:rgba(0,20,50,.7)}
+  .dlg-head{padding:18px 22px 0}
+  .dlg-body{padding:6px 22px; overflow-y:auto; flex:1 1 auto}
+  .dlg-foot{padding:6px 22px 18px; border-top:1px solid var(--soft)}
+  ul.rules{margin:0; padding-left:1.2em}
+  ul.rules li{margin:0 0 .6em}
+
+  /* ---------- Éditeur de mouvements ---------- */
+  ol.mv{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+  ol.mv li{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 12px; border:1px solid var(--soft); border-radius:10px; background:#fafcfe}
+  ol.mv .n{flex:none; width:30px; height:30px; border-radius:50%; background:var(--blue); color:#fff; font-weight:700; display:grid; place-items:center; font-size:.9rem}
+  ol.mv .t{flex:1 1 160px; min-width:0}
+  ol.mv .t small{display:block; color:var(--muted)}
+  .empty{padding:18px; text-align:center; color:var(--muted); font-style:italic; border:2px dashed var(--soft); border-radius:10px}
+  .split{display:grid; gap:24px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+
+  /* ---------- Code ---------- */
+  textarea.code{
+    min-height:260px; max-height:60vh; resize:vertical; background:#0f1720; color:#e6eef8;
+    font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:14px; line-height:1.45;
+    white-space:pre; overflow:auto; tab-size:4;
+  }
+
+  /* ---------- Tableaux & graphiques ---------- */
+  .table-scroll{overflow-x:auto; border:1px solid var(--soft); border-radius:10px; -webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse; width:100%; min-width:520px; background:#fff}
+  th,td{padding:10px 12px; text-align:center; border-bottom:1px solid var(--soft)}
+  th{background:var(--blue); color:#fff; font-weight:600}
+  th:first-child,td:first-child{text-align:left}
+  tbody tr:last-child td{border-bottom:0}
+  table.compact th,table.compact td{padding:8px 6px; font-size:.92rem}
+  .chart{width:100%; height:auto; display:block; background:#fff; border:1px solid var(--soft); border-radius:10px}
+  .tri{width:100%; max-width:420px; height:auto; display:block; margin:0 auto; background:#fff; border:1px solid var(--soft); border-radius:10px}
+  figure{margin:0}
+  figure img{max-width:100%; height:auto; border:1px solid var(--soft); border-radius:8px; display:block; margin:0 auto}
+  figcaption{font-size:.9rem; color:var(--muted); margin-top:6px; text-align:center}
+  .result{background:#eef6ff; border-left:5px solid var(--blue2); border-radius:8px; padding:12px 14px; margin-top:14px}
+  .result output{display:block; font-size:1.6rem; font-weight:700; color:var(--blue)}
+  footer{color:var(--muted); font-size:.9rem; text-align:center; padding:8px 0 24px}
+</style>
+</head>
+<body>
+
+<noscript>
+  <div class="wrap"><div class="card"><h1>JavaScript requis</h1><p>Cette page a besoin de JavaScript pour fonctionner. Activez-le dans votre navigateur puis rechargez la page.</p></div></div>
+</noscript>
+
+<!-- ===================== PORTE D'ENTRÉE : checklist → consignes → mot de passe ===================== -->
+<main id="gate" class="wrap narrow" aria-labelledby="gate-title">
+  <div class="card">
+    <p class="eyebrow">Journée d'Immersion — ESME</p>
+    <h1 id="gate-title">Checklist de connexion du Rover</h1>
+    <p>Vérifiez chaque branchement <strong>avant</strong> d'utiliser l'application. Respectez le sens du connecteur :</p>
+    <p>
+      <span class="wire"><i class="sw brown" aria-hidden="true"></i>Marron → GND</span>
+      <span class="wire"><i class="sw yellow" aria-hidden="true"></i>Jaune → SIG</span>
+    </p>
+    <ul id="checklist" class="checklist"></ul>
+    <p id="gateProgress" class="muted" aria-live="polite"></p>
+  </div>
+</main>
+
+<dialog id="dlgRules" aria-labelledby="rulesTitle">
+  <div class="dlg-head"><h2 id="rulesTitle">Consignes de sécurité</h2></div>
+  <div class="dlg-body"><ul class="rules" id="rules"></ul></div>
+  <div class="dlg-foot">
+    <p id="rulesMsg" class="msg err" role="alert" hidden></p>
+    <label class="check"><input type="checkbox" id="luConsignes"><span>J'ai lu et compris les consignes</span></label>
+  </div>
+</dialog>
+
+<dialog id="dlgPwd" aria-labelledby="pwdTitle">
+  <form id="pwdForm" autocomplete="off">
+    <div class="dlg-head"><h2 id="pwdTitle">Entrer le mot de passe</h2></div>
+    <div class="dlg-body field">
+      <label for="pwdInput">Mot de passe indiqué dans les consignes</label>
+      <input id="pwdInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    </div>
+    <div class="dlg-foot"><button class="btn" type="submit">Valider</button></div>
+  </form>
+</dialog>
+
+<!-- ===================== APPLICATION ===================== -->
+<div id="app" class="wrap" hidden>
+
+  <header class="top">
+    <img src="120ans.png" alt="ESME — 120 ans" onerror="this.hidden=true">
+    <h1 id="appTitle" tabindex="-1">Rover — Éditeur interactif des mouvements</h1>
+    <a class="btn guide" href="Guide%20JI.pdf" target="_blank" rel="noopener">📄 Guide JI (PDF)</a>
+  </header>
+
+  <ul class="jump" aria-label="Aller à une étape">
+    <li><a href="#sec-rover">1 · Mon rover</a></li>
+    <li><a href="#sec-tools">2 · Calculer</a></li>
+    <li><a href="#sec-editor">3 · Mouvements</a></li>
+    <li><a href="#sec-code">4 · Code</a></li>
+  </ul>
+
+  <section class="card" aria-labelledby="introTitle">
+    <h2 id="introTitle">Votre parcours</h2>
+    <ol class="steps">
+      <li><div><strong>Choisissez votre rover.</strong> Les réglages des servomoteurs (offsets) sont ajoutés automatiquement au code.</div></li>
+      <li><div><strong>Calculez.</strong> Vitesse (<code>V = D / T</code>), angles de translation, durée d'une rotation.</div></li>
+      <li><div><strong>Composez vos mouvements</strong> les plus rapides : avancer, tourner, translater.</div></li>
+      <li><div><strong>Copiez le code</strong> dans <a href="https://python.microbit.org/v/3" target="_blank" rel="noopener">l'éditeur micro:bit en ligne</a> et transférez-le sur la carte.</div></li>
+    </ol>
+    <p class="callout">🛰️ Déjà dans la carte : le bouton <strong>A</strong> fait avancer le rover à 100 % pendant 2 s puis le fait tourner pendant 2 s ; le bouton <strong>B</strong> le fait translater à 100 % pendant 2 s avec un angle de 45°. <strong>À vous de jouer 🚀</strong></p>
+  </section>
+
+  <!-- 1 · Configuration -->
+  <section id="sec-rover" class="card" aria-labelledby="roverTitle">
+    <h2 id="roverTitle">1 · Mon rover</h2>
+    <div class="field" style="max-width:420px">
+      <label for="model">Modèle de rover</label>
+      <select id="model"></select>
+      <span class="hint">Le nom est indiqué sur la carte d'identité de votre boîte.</span>
+    </div>
+    <p id="modelMsg" class="msg warn" role="status"></p>
+
+    <details class="acc" style="margin-top:16px">
+      <summary>Voir le tableau des offsets de tous les rovers</summary>
+      <div class="acc-body">
+        <p class="small">Si vous préférez régler à la main : dans le code, remplacez <code>default_offsets = [0,0,0,0,0]</code> par la ligne de votre rover.</p>
+        <div class="table-scroll" role="region" aria-label="Tableau des offsets" tabindex="0">
+          <table>
+            <thead><tr>
+              <th scope="col">Rover</th>
+              <th scope="col">Servo 0<br><small>arrière gauche</small></th>
+              <th scope="col">Servo 1<br><small>avant gauche</small></th>
+              <th scope="col">Servo 2<br><small>avant droit</small></th>
+              <th scope="col">Servo 3<br><small>arrière droit</small></th>
+              <th scope="col">Tête<br><small>(mât)</small></th>
+              <th scope="col">Ligne à copier</th>
+            </tr></thead>
+            <tbody id="offsetsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- 2 · Outils de calcul -->
+  <section id="sec-tools" class="card" aria-labelledby="toolsTitle">
+    <h2 id="toolsTitle">2 · Outils de calcul</h2>
+
+    <details class="acc">
+      <summary>Performance du rover</summary>
+      <div class="acc-body">
+        <p>Distance parcourue par le rover en <strong>10 secondes</strong> selon la puissance appliquée aux moteurs.</p>
+        <div class="field" style="max-width:320px; margin-bottom:12px">
+          <label for="tickCount">Graduations de l'axe horizontal</label>
+          <select id="tickCount">
+            <option value="4">4 graduations</option>
+            <option value="5" selected>5 graduations</option>
+            <option value="10">10 graduations</option>
+            <option value="20">20 graduations</option>
+          </select>
+        </div>
+        <svg id="perfChart" class="chart" viewBox="0 0 340 280" role="img"
+             aria-label="Courbe de la distance parcourue en 10 secondes selon la puissance : 826 mm à 25 %, 1127 mm à 50 %, 1223 mm à 75 %, 1257 mm à 100 %."></svg>
+        <p class="small muted" style="margin-top:8px">Test effectué sur 10 secondes (10 000 ms). L'axe vertical part de 0.</p>
+        <div class="table-scroll" role="region" aria-label="Données de performance" tabindex="0" style="margin-top:10px">
+          <table class="compact" style="min-width:0">
+            <thead><tr><th scope="col">Puissance</th><th scope="col">Distance (10 s)</th><th scope="col">Vitesse moy.</th></tr></thead>
+            <tbody id="perfBody"></tbody>
+          </table>
+        </div>
+        <p class="callout"><strong>Conseil :</strong> repérez à partir de quelle puissance la distance n'augmente presque plus. Au-delà, pousser les moteurs plus fort fait gagner très peu de temps.</p>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary>Calculateur de vitesse</summary>
+      <div class="acc-body">
+        <p><code>Vitesse (mm/s) = Distance (mm) ÷ Durée (s)</code></p>
+        <p class="small muted">Mesurez une distance et une durée à la puissance choisie pour calculer la vitesse. Puis modifiez la distance : la vitesse reste fixe et la durée se recalcule.</p>
+        <div class="grid sm">
+          <div class="field"><label for="spD">Distance</label><div class="unit"><input id="spD" type="number" step="any" min="0" inputmode="decimal" placeholder="Ex : 1000"><span>mm</span></div></div>
+          <div class="field"><label for="spT">Durée</label><div class="unit"><input id="spT" type="number" step="any" min="0" inputmode="decimal" placeholder="Ex : 2000"><span>ms</span></div></div>
+          <div class="field"><label for="spV">Vitesse</label><div class="unit"><input id="spV" type="number" step="any" min="0" inputmode="decimal" placeholder="Ex : 500"><span>mm/s</span></div></div>
+        </div>
+        <p id="spMsg" class="msg" role="status"></p>
+        <div class="btns"><button type="button" class="btn ghost" id="spReset">Réinitialiser</button></div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary>Calculateur de triangle rectangle (angle de translation)</summary>
+      <div class="acc-body">
+        <p>Théorème de Pythagore et trigonométrie. Entrez <strong>deux valeurs</strong> (longueurs en mm, angles en °) : les autres sont calculées.</p>
+        <p class="small muted">Idée pour une translation : <strong>b</strong> = distance vers l'avant, <strong>a</strong> = décalage sur le côté, puis lisez l'angle <strong>α</strong>.</p>
+        <div class="split">
+          <div>
+            <div class="grid sm">
+              <div class="field"><label for="trA">Côté a (opposé à α)</label><div class="unit"><input id="trA" type="number" step="any" min="0" inputmode="decimal"><span>mm</span></div></div>
+              <div class="field"><label for="trB">Côté b (adjacent à α)</label><div class="unit"><input id="trB" type="number" step="any" min="0" inputmode="decimal"><span>mm</span></div></div>
+              <div class="field"><label for="trC">Hypoténuse c</label><div class="unit"><input id="trC" type="number" step="any" min="0" inputmode="decimal"><span>mm</span></div></div>
+              <div class="field"><label for="trAl">Angle α (en face de a)</label><div class="unit"><input id="trAl" type="number" step="any" min="0" max="90" inputmode="decimal"><span>°</span></div></div>
+              <div class="field"><label for="trBe">Angle β (en face de b)</label><div class="unit"><input id="trBe" type="number" step="any" min="0" max="90" inputmode="decimal"><span>°</span></div></div>
+            </div>
+            <p id="trMsg" class="msg" role="status"></p>
+            <div class="btns"><button type="button" class="btn ghost" id="trReset">Réinitialiser</button></div>
+          </div>
+          <div>
+            <h3>Votre triangle</h3>
+            <svg id="triCanvas" class="tri" viewBox="0 0 320 230" role="img" aria-label="Schéma de votre triangle rectangle"></svg>
+            <h3 style="margin-top:16px">Légende des notations</h3>
+            <svg id="triLegend" class="tri" viewBox="0 0 320 230" role="img" aria-label="Légende : a est le côté opposé à α, b le côté adjacent, c l'hypoténuse, angle droit en bas à gauche"></svg>
+            <ul class="small" style="margin:8px 0 0; padding-left:1.2em">
+              <li><strong>a</strong> = côté opposé à α</li>
+              <li><strong>b</strong> = côté adjacent à α</li>
+              <li><strong>c</strong> = hypoténuse</li>
+              <li>α + β = 90° ; l'angle droit est entre a et b</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary>Temps nécessaire pour une rotation</summary>
+      <div class="acc-body">
+        <p>Calcul automatique : <code>Temps (ms) = Angle (°) × π × Rayon (mm) ÷ (Vitesse (mm/s) × 180) × 1000</code></p>
+        <div class="split">
+          <div>
+            <div class="field" style="margin-bottom:14px"><label for="rotAngle">Angle de rotation souhaité</label><div class="unit"><input id="rotAngle" type="number" step="any" min="0" value="90" inputmode="decimal"><span>°</span></div></div>
+            <div class="field" style="margin-bottom:14px"><label for="rotSpeed">Vitesse de déplacement</label><div class="unit"><input id="rotSpeed" type="number" step="any" min="0" value="100" inputmode="decimal"><span>mm/s</span></div></div>
+            <div class="field"><label for="rotDiam">Diamètre de rotation du rover</label><div class="unit"><input id="rotDiam" type="number" step="any" min="0" value="250" inputmode="decimal"><span>mm</span></div><span class="hint">Distance entre les roues du rover.</span></div>
+            <p id="rotMsg" class="msg" role="status"></p>
+            <div class="result"><span>Temps nécessaire pour la rotation</span><output id="rotOut" for="rotAngle rotSpeed rotDiam">—</output><span id="rotSec" class="muted"></span></div>
+          </div>
+          <figure>
+            <img src="rotation-rover.jpg" alt="Schéma de la rotation du rover : l'angle, la vitesse et le diamètre de rotation" loading="lazy" onerror="this.closest('figure').hidden=true">
+            <figcaption>Le temps de rotation dépend de l'angle, de la vitesse et du diamètre de rotation.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- 3 · Éditeur -->
+  <section id="sec-editor" class="card" aria-labelledby="edTitle">
+    <h2 id="edTitle">3 · Éditeur de mouvements</h2>
+    <div class="split">
+      <form id="mvForm" novalidate>
+        <h3>Ajouter un mouvement</h3>
+        <div class="field" style="margin-bottom:14px">
+          <label for="mvAction">Type de mouvement</label>
+          <select id="mvAction">
+            <option value="avancer">Avancer / Reculer</option>
+            <option value="tourner">Tourner</option>
+            <option value="translater">Translater</option>
+          </select>
+        </div>
+        <div class="grid sm">
+          <div class="field">
+            <label for="mvPower">Puissance (−100 à 100)</label>
+            <input id="mvPower" type="number" step="1" min="-100" max="100" value="50" inputmode="numeric">
+            <span class="hint">Négatif = marche arrière (avancer, translater) ou sens inverse (tourner).</span>
+          </div>
+          <div class="field">
+            <label for="mvDur">Durée (ms)</label>
+            <input id="mvDur" type="number" step="1" min="1" value="1000" inputmode="numeric">
+            <span class="hint">1000 ms = 1 s</span>
+          </div>
+          <div class="field" id="mvAngleWrap" hidden>
+            <label for="mvAngle">Angle (°) — translation</label>
+            <input id="mvAngle" type="number" step="1" min="-90" max="90" value="30" inputmode="numeric">
+            <span class="hint">Entre −90° et 90°</span>
+          </div>
+        </div>
+        <p id="mvMsg" class="msg err" role="alert"></p>
+        <div class="btns">
+          <button type="submit" class="btn">Ajouter le mouvement</button>
+          <button type="button" class="btn danger" id="mvClear">Effacer la liste</button>
+        </div>
+      </form>
+
+      <div>
+        <h3>Liste des mouvements <span id="mvCount" class="muted small"></span></h3>
+        <ol id="mvList" class="mv" aria-live="polite"></ol>
+        <p id="mvEmpty" class="empty">Aucun mouvement ajouté. Utilisez le formulaire pour en ajouter.</p>
+        <p id="mvTotal" class="small muted" style="margin-top:10px"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · Code -->
+  <section id="sec-code" class="card" aria-labelledby="codeTitle">
+    <h2 id="codeTitle">4 · Code MicroPython</h2>
+    <p>Copiez le code puis collez-le dans <a href="https://python.microbit.org/v/3" target="_blank" rel="noopener">l'éditeur micro:bit en ligne</a>. Il se met à jour automatiquement à chaque changement.</p>
+    <p id="codeInfo" class="msg"></p>
+    <div class="btns" style="margin:12px 0">
+      <button type="button" class="btn" id="copyBtn">Copier le code</button>
+      <button type="button" class="btn ghost" id="downloadBtn">Télécharger le code (.py)</button>
+      <span id="copyStatus" class="muted small" role="status" style="align-self:center"></span>
+    </div>
+    <label for="codeArea" class="small muted">Code généré (lecture seule)</label>
+    <textarea id="codeArea" class="code" readonly spellcheck="false" autocapitalize="off" wrap="off"></textarea>
+  </section>
+
+  <footer>ESME — Journée d'Immersion • Rover M.A.R.S</footer>
+</div>
+
+<!-- Modèle du programme MicroPython (identique à la V1 ; seuls les offsets et la liste de mouvements sont injectés) -->
+<script type="text/plain" id="pyTemplate">
+# ===========================================================
+# Projet Rover MicroPython - JI (fusion calibration offsets) - VERSION CORRIGEE
+# ===========================================================
+import microbit as mb
+import gc
+import music
+import os
+notes = ["C4","C4","D4","C4","F4","E4"]
+# ===========================================================
+# 1️⃣ Configuration PCA9685
+# ===========================================================
+PCA_ADDR   = 0x40
+MODE1      = 0x00
+MODE2      = 0x01
+PRESCALE   = 0xFE
+LED0_ON_L  = 0x06
+SERVO_MIN  = 150
+SERVO_MAX  = 600
+# Mappage des servos PCA9685 (canaux)
+SERVO_FL, SERVO_RL, SERVO_RR, SERVO_FR, SERVO_MAST = 9, 11, 13, 15, 0
+# Pour la calibration (index logique 0→4)
+# ordre logique : 0=RL,1=FL,2=FR,3=RR,4=MAT
+servo_map = [SERVO_RL, SERVO_FL, SERVO_FR, SERVO_RR, SERVO_MAST]
+# Valeurs par défaut des offsets => voir carte d'identité sur la boite de votre ROVER.
+%%OFFSETS%%
+# Vérifie si le fichier offsets.txt existe déjà
+if "offsets.txt" not in os.listdir():
+    try:
+        with open("offsets.txt", "w") as f:
+            f.write(";".join(str(x) for x in default_offsets))
+        print("Fichier offsets.txt créé avec :", default_offsets)
+    except Exception as e:
+        print("Erreur lors de la création du fichier offsets.txt :", e)
+else:
+    print("Fichier offsets.txt déjà présent, aucune action effectuée.")
+# Moteurs
+M_LEFT_FWD, M_LEFT_BWD = mb.pin1, mb.pin12
+M_RIGHT_FWD, M_RIGHT_BWD = mb.pin8, mb.pin0
+# Buffer I2C
+i2c_buf = bytearray(5)
+# ===========================================================
+# 2️⃣ Fonctions offsets (sauvegarde / chargement) - robustes
+# ===========================================================
+def load_offsets():
+    global offsets
+    # Valeurs par défaut à saisir
+    offsets = [0, 0, 0, 0, 0]
+    try:
+        # Tente de lire les offsets depuis le fichier
+        with open("offsets.txt") as f:
+            data = f.read().strip().split(";")
+            parsed = []
+            for x in data:
+                try:
+                    parsed.append(int(x))
+                except:
+                    parsed.append(0)
+            # Remplacer les valeurs par défaut par celles lues (longueur 5)
+            for i in range(min(len(parsed), 5)):
+                offsets[i] = parsed[i]
+    except:
+        # En cas d'erreur de lecture, créer le fichier avec les valeurs par défaut
+        with open("offsets.txt", "w") as f:
+            f.write(";".join(str(x) for x in offsets))
+def save_offsets():
+    try:
+        with open("offsets.txt", "w") as f:
+            txt = ";".join(str(x) for x in offsets)
+            f.write(txt)
+    except:
+        pass
+# ===========================================================
+# Helper : obtenir offset à partir d'un canal PCA9685
+# ===========================================================
+def get_offset_for_channel(servo_channel):
+    """
+    Retourne l'offset (en degrés) pour le canal PCA9685 donné.
+    Si le canal n'est pas dans servo_map -> retourne 0.
+    """
+    try:
+        idx = servo_map.index(servo_channel)
+        return offsets[idx]
+    except ValueError:
+        return 0
+# ===========================================================
+# 3️⃣ Initialisation PCA9685
+# ===========================================================
+def pca_init():
+    try:
+        mb.i2c.init(freq=100000, sda=mb.pin20, scl=mb.pin19)
+        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0x00]))
+        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0x10]))
+        mb.i2c.write(PCA_ADDR, bytes([PRESCALE, 0x65]))
+        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0x80]))
+        mb.i2c.write(PCA_ADDR, bytes([MODE2, 0x04]))
+        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0xA1]))
+        mb.sleep(20)
+        return True
+    except:
+        return False
+# ===========================================================
+# 4️⃣ Commande servos (avec offsets appliqués correctement)
+# ===========================================================
+def set_servo_angle(servo_channel, angle):
+    # Récupère l'offset pour ce canal (fonct. helper)
+    off = get_offset_for_channel(servo_channel)
+    angle_with_offset = angle + off
+    # sécurisation bornes
+    angle_with_offset = max(0, min(180, angle_with_offset))
+    pulse = SERVO_MIN + int((angle_with_offset * (SERVO_MAX - SERVO_MIN)) / 180)
+    off_l = pulse & 0xFF
+    off_h = (pulse >> 8) & 0x0F
+    base = LED0_ON_L + (servo_channel << 2)
+    i2c_buf[0] = base
+    i2c_buf[1] = 0x00
+    i2c_buf[2] = 0x00
+    i2c_buf[3] = off_l
+    i2c_buf[4] = off_h
+    mb.i2c.write(PCA_ADDR, i2c_buf)
+def rotate_servos():
+    stop_motors(False)
+    set_servo_angle(SERVO_FL, 135)
+    set_servo_angle(SERVO_RL, 45)
+    set_servo_angle(SERVO_FR, 45)
+    set_servo_angle(SERVO_RR, 135)
+    set_servo_angle(SERVO_MAST, 160)
+    set_servo_angle(SERVO_MAST, 20); mb.sleep(300)
+    set_servo_angle(SERVO_MAST, 160); mb.sleep(300)
+    set_servo_angle(SERVO_MAST, 90); mb.sleep(300)
+def center_servos():
+    stop_motors(False)
+    set_servo_angle(SERVO_FL, 90)
+    set_servo_angle(SERVO_RL, 90)
+    set_servo_angle(SERVO_FR, 90)
+    set_servo_angle(SERVO_RR, 90)
+    set_servo_angle(SERVO_MAST, 90)
+def Translater(A=0):
+    stop_motors(False)
+    set_servo_angle(SERVO_FL, 90 + A)
+    set_servo_angle(SERVO_RL, 90 + A)
+    set_servo_angle(SERVO_FR, 90 + A)
+    set_servo_angle(SERVO_RR, 90 + A)
+    set_servo_angle(SERVO_MAST, 90 - A)
+# ===========================================================
+# 5️⃣ Commande moteurs
+# ===========================================================
+def set_motor_speed(l, r):
+    l = max(-100, min(100, l)) * 10
+    r = max(-100, min(100, r)) * 10
+    if l >= 0:
+        M_LEFT_FWD.write_analog(l); M_LEFT_BWD.write_analog(0)
+    else:
+        M_LEFT_FWD.write_analog(0); M_LEFT_BWD.write_analog(-l)
+    if r >= 0:
+        M_RIGHT_FWD.write_analog(r); M_RIGHT_BWD.write_analog(0)
+    else:
+        M_RIGHT_FWD.write_analog(0); M_RIGHT_BWD.write_analog(-r)
+def stop_motors(frein=False):
+    v = 1 if frein else 0
+    M_LEFT_FWD.write_digital(v); M_LEFT_BWD.write_digital(v)
+    M_RIGHT_FWD.write_digital(v); M_RIGHT_BWD.write_digital(v)
+# ===========================================================
+# 6️⃣ Déplacements simplifiés
+# ===========================================================
+def avancer(p): center_servos(); set_motor_speed(p, p)
+def translater(p, A): Translater(A); set_motor_speed(p, p)
+def tourner(p): rotate_servos(); set_motor_speed(-p, p)
+# ===========================================================
+# 7️⃣ MODE CALIBRATION AU DÉMARRAGE (entrée IMMEDIATE)
+# ===========================================================
+def calibration_mode():
+    mb.display.clear()
+    mb.display.show(mb.Image.TARGET)
+    mb.sleep(2000)
+    mb.display.clear()
+    servo_index = 0
+    while True:
+        servo_channel = servo_map[servo_index]
+        mb.display.show(str(servo_index))
+        # Met le servo en position de réglage (90° + offset)
+        set_servo_angle(servo_channel, 90)
+        # A = +1°
+        if mb.button_a.is_pressed():
+            offsets[servo_index] += 1
+            set_servo_angle(servo_channel, 90)
+            while mb.button_a.is_pressed():
+                mb.sleep(10)
+        # B = -1°
+        if mb.button_b.is_pressed():
+            offsets[servo_index] -= 1
+            set_servo_angle(servo_channel, 90)
+            while mb.button_b.is_pressed():
+                mb.sleep(10)
+        # Logo → servo suivant + sauvegarde
+        if mb.pin_logo.is_touched():
+            save_offsets()
+            mb.display.show(mb.Image.HAPPY)
+            mb.sleep(200)
+            mb.display.clear()
+            servo_index += 1
+            # anti-rebond
+            while mb.pin_logo.is_touched():
+                mb.sleep(10)
+            if servo_index > 4:
+                mb.display.clear()
+                return
+        mb.sleep(200)
+def detect_calibration():
+    # Entrée immédiate si logo touché au démarrage
+    if mb.pin_logo.is_touched():
+        calibration_mode()
+    # sinon on démarre normalement
+# ===========================================================
+# 🎬 8️⃣ LECTURE OFFSETS + AUTO CALIBRATION + BOUCLE PRINCIPALE
+# ===========================================================
+load_offsets()
+pca_init()
+mb.sleep(20)
+# Affichage des offsets dans le REPL pour consultation
+print("Offsets chargés :", offsets)
+detect_calibration()
+# initialisation par défaut pour éviter NameError
+mouvements = []
+# Démarrage normal
+music.play(notes, pin=mb.pin16)
+while True:
+    if not pca_init():
+        print("Carte non connectée I2C absant")
+        #exit()
+    center_servos()
+    mb.sleep(500)
+    gc.collect()
+    if not mb.pin5.read_digital():
+        mouvements = [
+            ("avancer", 100, 2000),
+            ("tourner", -100, 2000),
+        ]
+        music.play(music.POWER_UP, pin=mb.pin16)
+    if not mb.pin11.read_digital():
+        mouvements = [
+            ("translater", 100, 2000, 45)
+        ]
+        music.play(music.POWER_DOWN, pin=mb.pin16)
+%%MOUVEMENTS%%
+    compteur_gc = 0
+    for mv in mouvements:
+        # Décomposition du tuple selon le nombre d’arguments
+        if len(mv) == 4:
+            action, puissance, duree, angle = mv
+        else:
+            action, puissance, duree = mv
+            angle = 0
+
+        # Sélection de la bonne fonction
+        if action == "avancer": avancer(puissance)
+        elif action == "tourner": tourner(puissance)
+        elif action == "translater": translater(puissance, angle)
+        else: center_servos()
+
+        # Maintient du mouvement pendant la durée demandée
+        mb.sleep(duree)
+        center_servos()  # On recentre les roues après chaque action
+        compteur_gc += 1
+
+        # Nettoyage périodique mémoire
+        if compteur_gc >= 5:
+            gc.collect()
+            compteur_gc = 0
+        mb.sleep(50)
+        
+    stop_motors(False)
+    mouvements = []
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ======================================================================
+     Utilitaires
+     ====================================================================== */
+  const $ = (id) => document.getElementById(id);
+  const num = (el) => { const v = el.value.trim().replace(',', '.'); return v === '' ? NaN : Number(v); };
+  const fmt1 = (x) => String(Math.round(x * 10) / 10);
+  const fmt = (x) => (Number.isInteger(x) ? String(x) : String(Math.round(x * 100) / 100));
+  const setMsg = (el, text, kind) => { el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); };
+
+  /* ======================================================================
+     1. Porte d'entrée : checklist → consignes → mot de passe
+     ====================================================================== */
+  const PASSWORD = 'Esme120ans';
+  const CHECKLIST = [
+    "Brancher le servo (1) 'Front Left' sur SV9",
+    "Brancher le servo (0) 'Rear Left' sur SV11",
+    "Brancher le servo (3) 'Rear Right' sur SV13",
+    "Brancher le servo (2) 'Front Right' sur SV15",
+    "Brancher le servo de la tête sur SV0 et P13",
+    "Vérifier que tous les fils des servos ainsi que des moteurs sont bien fixés et ne vont pas bloquer les mouvements"
+  ];
+  const RULES = [
+    "Ne jamais forcer la rotation des servomoteurs à la main quand ils sont alimentés.",
+    "Si on doit bouger les servomoteurs à la main, le faire doucement et quand ils ne sont pas alimentés.",
+    "Ne jamais forcer la rotation des roues : le réducteur risque de casser, ou le couplage roue-moteur.",
+    "Vérifier que les câbles sont correctement enfoncés sans tirer excessivement.",
+    "S'assurer qu'aucun fil dénudé ne touche une autre connexion pour éviter les courts-circuits.",
+    "Ne pas alimenter le robot tant que toutes les connexions ne sont pas vérifiées.",
+    "Ne jamais bloquer mécaniquement les roues ou les servos lorsqu'ils sont alimentés.",
+    "Encore quelques consignes et c'est fini : vous pourrez saisir <strong>" + PASSWORD + "</strong> comme mot de passe.",
+    "Couper l'alimentation immédiatement en cas d'odeur anormale ou de surchauffe.",
+    "Pour limiter les manœuvres de l'interrupteur de mise sous tension, il est possible de déconnecter la micro:bit sous tension ou en fonctionnement.",
+    "Bien vérifier le sens avant d'insérer la carte micro:bit dans son logement."
+  ];
+
+  const gate = $('gate'), app = $('app');
+  const dlgRules = $('dlgRules'), dlgPwd = $('dlgPwd');
+  const list = $('checklist'), luBox = $('luConsignes'), pwdInput = $('pwdInput');
+  let step = 'checklist'; // checklist | rules | pwd | done
+
+  CHECKLIST.forEach((txt, i) => {
+    const li = document.createElement('li');
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    const span = document.createElement('span');
+    span.textContent = txt;
+    label.append(cb, span);
+    li.appendChild(label);
+    list.appendChild(li);
+  });
+  RULES.forEach((html) => { const li = document.createElement('li'); li.innerHTML = html; $('rules').appendChild(li); });
+
+  function updateProgress() {
+    const boxes = [...list.querySelectorAll('input[type=checkbox]')];
+    const done = boxes.filter((b) => b.checked).length;
+    $('gateProgress').textContent = done + ' / ' + boxes.length + ' vérifications cochées';
+    return done === boxes.length;
+  }
+  function openRules() {
+    step = 'rules';
+    luBox.checked = false;
+    $('rulesMsg').hidden = true;
+    if (!dlgRules.open) dlgRules.showModal();
+    $('rules').parentElement.scrollTop = 0;
+  }
+  function openPwd() {
+    step = 'pwd';
+    pwdInput.value = '';
+    if (!dlgPwd.open) dlgPwd.showModal();
+    pwdInput.focus();
+  }
+  list.addEventListener('change', () => { if (updateProgress() && step === 'checklist') openRules(); });
+  updateProgress();
+
+  // Échap ne doit pas permettre de contourner les consignes
+  [dlgRules, dlgPwd].forEach((d) => {
+    d.addEventListener('cancel', (e) => e.preventDefault());
+    d.addEventListener('close', () => {
+      if ((d === dlgRules && step === 'rules') || (d === dlgPwd && step === 'pwd')) d.showModal();
+    });
+  });
+
+  luBox.addEventListener('change', () => {
+    if (!luBox.checked) return;
+    step = 'pwd-pending';
+    dlgRules.close();
+    openPwd();
+  });
+
+  $('pwdForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (pwdInput.value === PASSWORD) {
+      step = 'done';
+      dlgPwd.close();
+      gate.hidden = true;
+      app.hidden = false;
+      $('appTitle').focus();
+      window.scrollTo(0, 0);
+      initApp();
+    } else {
+      step = 'pwd-pending';
+      dlgPwd.close();
+      openRules();
+      const m = $('rulesMsg');
+      m.textContent = 'Mot de passe incorrect : relisez les consignes pour le retrouver.';
+      m.hidden = false;
+    }
+  });
+
+  /* ======================================================================
+     Application (initialisée une seule fois après déverrouillage)
+     ====================================================================== */
+  let started = false;
+  function initApp() {
+    if (started) return;
+    started = true;
+    initModel();
+    initPerf();
+    initSpeed();
+    initTriangle();
+    initRotation();
+    initEditor();
+  }
+
+  /* ---------------------- Modèle de rover & offsets ---------------------- */
+  const OFFSETS = {
+    ASTRA:   [-4, -14, 15, 5, 0],
+    COSMOS:  [-6, -12, 10, -1, 0],
+    VULCAIN: [14, 0, 10, 11, -18],
+    TITAN:   [-4, 5, -4, -9, 5],
+    ATLAS:   [-6, 2, 4, 2, -6],
+    PIONEER: [-7, 12, -5, -5, 7],
+    SPARK:   [5, -4, 6, -9, -7],
+    DUSTY:   [2, 6, -1, 23, 1]
+  };
+  let currentModel = '';
+
+  function offsetsLine() {
+    const o = currentModel ? OFFSETS[currentModel] : [0, 0, 0, 0, 0];
+    return 'default_offsets = [' + o.join(',') + ']';
+  }
+
+  function initModel() {
+    const sel = $('model');
+    sel.innerHTML = '';
+    const o0 = document.createElement('option');
+    o0.value = ''; o0.textContent = '— Choisir mon rover —';
+    sel.appendChild(o0);
+    Object.keys(OFFSETS).forEach((name) => {
+      const o = document.createElement('option');
+      o.value = name; o.textContent = name;
+      sel.appendChild(o);
+    });
+    const body = $('offsetsBody');
+    Object.keys(OFFSETS).forEach((name) => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row'; th.textContent = name;
+      th.style.cssText = 'background:#fff;color:var(--ink);text-align:left';
+      tr.appendChild(th);
+      OFFSETS[name].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      const tdc = document.createElement('td');
+      const code = document.createElement('code');
+      code.textContent = 'default_offsets = [' + OFFSETS[name].join(',') + ']';
+      tdc.appendChild(code);
+      tr.appendChild(tdc);
+      body.appendChild(tr);
+    });
+    sel.addEventListener('change', () => { currentModel = sel.value; renderModelMsg(); updateCode(); });
+    renderModelMsg();
+  }
+  function renderModelMsg() {
+    if (!currentModel) {
+      setMsg($('modelMsg'), '⚠️ Aucun rover choisi : les offsets restent à 0 et le rover risque de ne pas avancer droit.', 'warn');
+    } else {
+      setMsg($('modelMsg'), '✔ ' + currentModel + ' : ' + offsetsLine() + ' — ajouté automatiquement au code.', 'ok');
+    }
+  }
+
+  /* ---------------------- Graphique de performance (SVG) ---------------------- */
+  const PERF = [
+    { p: 25, d: 826 }, { p: 50, d: 1127 }, { p: 75, d: 1223 }, { p: 100, d: 1257 }
+  ];
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function svgEl(tag, attrs, text) {
+    const e = document.createElementNS(SVGNS, tag);
+    Object.keys(attrs || {}).forEach((k) => e.setAttribute(k, attrs[k]));
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function drawPerf(n) {
+    const svg = $('perfChart');
+    svg.innerHTML = '';
+    const W = 340, H = 280, L = 50, R = 24, T = 22, B = 46;
+    const pw = W - L - R, ph = H - T - B, ymax = 1400;
+    const X = (p) => L + (p / 100) * pw;
+    const Y = (d) => T + ph - (d / ymax) * ph;
+    for (let d = 0; d <= ymax; d += 200) {
+      svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: Y(d), y2: Y(d), stroke: '#d9e0e8', 'stroke-width': 1 }));
+      svg.appendChild(svgEl('text', { x: L - 6, y: Y(d) + 4, 'text-anchor': 'end', 'font-size': 12, fill: '#55606b' }, d));
+    }
+    const every = n >= 20 ? 4 : n >= 10 ? 2 : 1;
+    for (let i = 0; i <= n; i++) {
+      const p = (i * 100) / n;
+      svg.appendChild(svgEl('line', { x1: X(p), x2: X(p), y1: T + ph, y2: T + ph + 5, stroke: '#55606b' }));
+      if (i % every === 0) svg.appendChild(svgEl('text', { x: X(p), y: T + ph + 19, 'text-anchor': 'middle', 'font-size': 12, fill: '#55606b' }, fmt(p) + ' %'));
+    }
+    svg.appendChild(svgEl('line', { x1: L, x2: L, y1: T, y2: T + ph, stroke: '#55606b' }));
+    svg.appendChild(svgEl('line', { x1: L, x2: W - R, y1: T + ph, y2: T + ph, stroke: '#55606b' }));
+    svg.appendChild(svgEl('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle', 'font-size': 12, fill: '#002D62', 'font-weight': 700 }, 'Puissance (%)'));
+    svg.appendChild(svgEl('text', { x: 12, y: T + ph / 2, 'text-anchor': 'middle', 'font-size': 12, fill: '#002D62', 'font-weight': 700, transform: 'rotate(-90 12 ' + (T + ph / 2) + ')' }, 'Distance en 10 s (mm)'));
+    const pts = PERF.map((q) => X(q.p) + ',' + Y(q.d)).join(' ');
+    svg.appendChild(svgEl('polyline', { points: pts, fill: 'none', stroke: '#0066B1', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+    PERF.forEach((q) => {
+      const c = svgEl('circle', { cx: X(q.p), cy: Y(q.d), r: 6, fill: '#0066B1', stroke: '#fff', 'stroke-width': 2 });
+      c.appendChild(svgEl('title', {}, 'Puissance ' + q.p + ' % : ' + q.d + ' mm en 10 s'));
+      svg.appendChild(c);
+      svg.appendChild(svgEl('text', { x: X(q.p), y: Y(q.d) - 11, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#002D62' }, q.d));
+    });
+  }
+  function initPerf() {
+    const body = $('perfBody');
+    PERF.forEach((q) => {
+      const tr = document.createElement('tr');
+      [q.p + ' %', q.d + ' mm', fmt(q.d / 10) + ' mm/s'].forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+      body.appendChild(tr);
+    });
+    drawPerf(5);
+    $('tickCount').addEventListener('change', (e) => drawPerf(parseInt(e.target.value, 10)));
+  }
+
+  /* ---------------------- Champs liés : « deux valeurs → les autres sont calculées » ---------------------- */
+  function linked(fields, solve, msgEl, resetBtn, hint, onResult) {
+    const keys = Object.keys(fields);
+    let order = []; // les deux derniers champs saisis par l'élève
+    function run() {
+      keys.forEach((k) => { if (!order.includes(k)) { fields[k].value = ''; fields[k].classList.remove('auto'); } });
+      if (order.length < 2) { setMsg(msgEl, hint); onResult(null); return; }
+      const known = {};
+      order.forEach((k) => { known[k] = num(fields[k]); });
+      const r = solve(known);
+      if (r.error) { setMsg(msgEl, r.error, 'err'); onResult(null); return; }
+      setMsg(msgEl, '');
+      keys.forEach((k) => { if (!order.includes(k)) { fields[k].value = fmt(r.values[k]); fields[k].classList.add('auto'); } });
+      onResult(r.values);
+    }
+    keys.forEach((k) => {
+      fields[k].addEventListener('input', () => {
+        order = order.filter((x) => x !== k);
+        if (fields[k].value.trim() !== '') order.push(k);
+        if (order.length > 2) order.shift();
+        fields[k].classList.remove('auto');
+        run();
+      });
+    });
+    resetBtn.addEventListener('click', () => { order = []; keys.forEach((k) => { fields[k].value = ''; fields[k].classList.remove('auto'); }); run(); });
+    run();
+  }
+
+  /* ---------------------- Calculateur de vitesse ---------------------- */
+  function initSpeed() {
+    const f = { d: $('spD'), t: $('spT'), v: $('spV') };
+    const msg = $('spMsg');
+    const hint = 'Saisissez la distance parcourue et la durée mesurée pour calculer la vitesse. Ensuite, modifiez la distance : la vitesse est conservée et la durée recalculée.';
+    const get = k => f[k].value.trim() === '' ? null : Number(f[k].value);
+    const good = x => x !== null && Number.isFinite(x) && x > 0;
+    function result(k, x) {
+      if (!good(x)) { setMsg(msg, 'Résultat impossible : vérifiez les valeurs.', 'err'); return; }
+      f[k].value = fmt(x);
+      f[k].classList.add('auto');
+      setMsg(msg, 'Calcul effectué. Vous pouvez modifier la distance sans changer la vitesse.');
+    }
+    function update(k) {
+      f[k].classList.remove('auto');
+      const d = get('d'), t = get('t'), v = get('v');
+      if ([d,t,v].some(x => x !== null && !good(x))) {
+        setMsg(msg, 'Chaque valeur renseignée doit être strictement positive.', 'err'); return;
+      }
+      if (k === 'd') {
+        if (good(d) && good(v)) result('t', d / v * 1000);
+        else if (good(d) && good(t)) result('v', d / t * 1000);
+        else setMsg(msg, hint);
+      } else if (k === 't') {
+        if (good(d) && good(t)) result('v', d / t * 1000);
+        else if (good(v) && good(t)) result('d', v * t / 1000);
+        else setMsg(msg, hint);
+      } else {
+        if (good(d) && good(v)) result('t', d / v * 1000);
+        else if (good(t) && good(v)) result('d', v * t / 1000);
+        else setMsg(msg, hint);
+      }
+    }
+    Object.keys(f).forEach(k => f[k].addEventListener('input', () => update(k)));
+    $('spReset').addEventListener('click', () => {
+      Object.values(f).forEach(el => { el.value = ''; el.classList.remove('auto'); });
+      setMsg(msg, hint);
+    });
+    setMsg(msg, hint);
+  }
+
+  /* ---------------------- Triangle rectangle ---------------------- */
+  function solveTri(k) {
+    const has = (x) => k[x] !== undefined;
+    const L = ['a', 'b', 'c'].filter(has), A = ['al', 'be'].filter(has);
+    for (const x of L) if (!(k[x] > 0)) return { error: 'Les longueurs doivent être supérieures à 0.' };
+    for (const x of A) if (!(k[x] > 0 && k[x] < 90)) return { error: 'Un angle aigu doit être compris entre 0° et 90° (exclus).' };
+    if (A.length === 2) {
+      return { error: Math.abs(k.al + k.be - 90) < 0.01
+        ? 'Il faut au moins une longueur : deux angles ne suffisent pas.'
+        : 'Dans un triangle rectangle, α + β = 90°.' };
+    }
+    let a, b, c, al;
+    if (L.length === 2) {
+      if (has('a') && has('b')) { a = k.a; b = k.b; c = Math.hypot(a, b); }
+      else if (has('a') && has('c')) {
+        a = k.a; c = k.c;
+        if (a >= c) return { error: "L'hypoténuse c doit être plus grande que a." };
+        b = Math.sqrt(c * c - a * a);
+      } else {
+        b = k.b; c = k.c;
+        if (b >= c) return { error: "L'hypoténuse c doit être plus grande que b." };
+        a = Math.sqrt(c * c - b * b);
+      }
+      al = (Math.atan2(a, b) * 180) / Math.PI;
+    } else {
+      al = has('al') ? k.al : 90 - k.be;
+      const r = (al * Math.PI) / 180;
+      if (has('a')) { a = k.a; b = a / Math.tan(r); c = a / Math.sin(r); }
+      else if (has('b')) { b = k.b; a = b * Math.tan(r); c = b / Math.cos(r); }
+      else { c = k.c; a = c * Math.sin(r); b = c * Math.cos(r); }
+    }
+    return { values: { a, b, c, al, be: 90 - al } };
+  }
+
+  // Dessin : angle droit en bas à gauche, a = côté vertical (gauche), b = côté horizontal (bas),
+  // α = angle en bas à droite (en face de a), β = angle en haut à gauche (en face de b).
+  function drawTriangle(svg, v, labels) {
+    svg.innerHTML = '';
+    if (!v) {
+      svg.appendChild(svgEl('text', { x: 160, y: 108, 'text-anchor': 'middle', 'font-size': 14, fill: '#55606b' }, 'Entrez deux valeurs'));
+      svg.appendChild(svgEl('text', { x: 160, y: 128, 'text-anchor': 'middle', 'font-size': 14, fill: '#55606b' }, 'pour afficher le triangle'));
+      return;
+    }
+    const P = 44, PL = 74, W = 320, H = 230;
+    const s = Math.min((W - PL - P) / v.b, (H - 2 * P) / v.a);
+    const sb = Math.max(v.b * s, 40), sa = Math.max(v.a * s, 40);
+    const x0 = PL, y0 = H - P, x1 = x0 + sb, y2 = y0 - sa;
+    svg.appendChild(svgEl('path', { d: 'M' + x0 + ',' + y0 + ' L' + x1 + ',' + y0 + ' L' + x0 + ',' + y2 + ' Z', fill: '#eaf2fb', stroke: '#0066B1', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    svg.appendChild(svgEl('path', { d: 'M' + (x0 + 14) + ',' + y0 + ' L' + (x0 + 14) + ',' + (y0 - 14) + ' L' + x0 + ',' + (y0 - 14), fill: 'none', stroke: '#b42318', 'stroke-width': 2 }));
+    const dx = -sb, dy = -sa, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    const r = 26;
+    // α en bas à droite
+    svg.appendChild(svgEl('path', { d: 'M' + (x1 - r) + ',' + y0 + ' A' + r + ',' + r + ' 0 0 1 ' + (x1 + r * ux) + ',' + (y0 + r * uy), fill: 'none', stroke: '#14683f', 'stroke-width': 2 }));
+    let bx = -1 + ux, by = uy, bl = Math.hypot(bx, by) || 1;
+    svg.appendChild(svgEl('text', { x: x1 + (58 * bx) / bl, y: y0 + (58 * by) / bl + 4, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: '#14683f' }, labels.al));
+    // β en haut à gauche
+    const vx = sb / len, vy = sa / len;
+    svg.appendChild(svgEl('path', { d: 'M' + x0 + ',' + (y2 + r) + ' A' + r + ',' + r + ' 0 0 0 ' + (x0 + r * vx) + ',' + (y2 + r * vy), fill: 'none', stroke: '#6b2fa0', 'stroke-width': 2 }));
+    bx = vx; by = 1 + vy; bl = Math.hypot(bx, by) || 1;
+    svg.appendChild(svgEl('text', { x: x0 + (52 * bx) / bl, y: y2 + (52 * by) / bl + 4, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: '#6b2fa0' }, labels.be));
+    // côtés
+    svg.appendChild(svgEl('text', { x: x0 - 8, y: (y0 + y2) / 2 + 4, 'text-anchor': 'end', 'font-size': 14, 'font-weight': 700, fill: '#2b2f33' }, labels.a));
+    svg.appendChild(svgEl('text', { x: (x0 + x1) / 2, y: y0 + 20, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#2b2f33' }, labels.b));
+    svg.appendChild(svgEl('text', { x: (x0 + x1) / 2 + 12, y: (y0 + y2) / 2 - 8, 'text-anchor': 'start', 'font-size': 14, 'font-weight': 700, fill: '#2b2f33' }, labels.c));
+  }
+
+  function initTriangle() {
+    const svg = $('triCanvas');
+    drawTriangle(svg, null, {});
+    drawTriangle($('triLegend'), { a: 3, b: 4, c: 5 }, { a: 'a', b: 'b', c: 'c', al: 'α', be: 'β' });
+    linked(
+      { a: $('trA'), b: $('trB'), c: $('trC'), al: $('trAl'), be: $('trBe') },
+      solveTri,
+      $('trMsg'), $('trReset'), 'Remplissez deux champs pour calculer les autres.',
+      (v) => {
+        if (!v) { drawTriangle(svg, null, {}); return; }
+        drawTriangle(svg, v, {
+          a: fmt(v.a) + ' mm', b: fmt(v.b) + ' mm', c: fmt(v.c) + ' mm',
+          al: 'α = ' + fmt1(v.al) + '°', be: 'β = ' + fmt1(v.be) + '°'
+        });
+      }
+    );
+  }
+
+  /* ---------------------- Rotation ---------------------- */
+  function initRotation() {
+    const ang = $('rotAngle'), spd = $('rotSpeed'), dia = $('rotDiam');
+    function calc() {
+      const a = num(ang), s = num(spd), d = num(dia);
+      if (!(a > 0 && s > 0 && d > 0)) {
+        $('rotOut').textContent = '—'; $('rotSec').textContent = '';
+        setMsg($('rotMsg'), 'Entrez un angle, une vitesse et un diamètre supérieurs à 0.');
+        return;
+      }
+      setMsg($('rotMsg'), '');
+      const ms = Math.round(((a / 360) * Math.PI * d / s) * 1000);
+      $('rotOut').textContent = ms + ' ms';
+      $('rotSec').textContent = '(' + fmt(Math.round(ms / 100) / 10) + ' s)';
+    }
+    [ang, spd, dia].forEach((el) => el.addEventListener('input', calc));
+    calc();
+  }
+
+  /* ---------------------- Éditeur de mouvements ---------------------- */
+  let movements = [];
+  const LABELS = { avancer: 'Avancer', tourner: 'Tourner', translater: 'Translater' };
+
+  function initEditor() {
+    const act = $('mvAction'), wrap = $('mvAngleWrap');
+    act.addEventListener('change', () => { wrap.hidden = act.value !== 'translater'; });
+
+    $('mvForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const action = act.value, p = num($('mvPower')), d = num($('mvDur')), a = num($('mvAngle'));
+      const msg = $('mvMsg');
+      if (!Number.isInteger(p) || p < -100 || p > 100) return setMsg(msg, 'Puissance : entrez un nombre entier entre −100 et 100.', 'err');
+      if (!Number.isInteger(d) || d < 1) return setMsg(msg, 'Durée : entrez un nombre entier de millisecondes (1 ou plus).', 'err');
+      if (action === 'translater' && (!Number.isInteger(a) || a < -90 || a > 90)) return setMsg(msg, 'Angle : entrez un nombre entier entre −90° et 90° (au-delà, risque mécanique).', 'err');
+      setMsg(msg, '');
+      const mv = { action: action, puissance: p, duree: d };
+      if (action === 'translater') mv.angle = a;
+      movements.push(mv);
+      render();
+    });
+
+    $('mvClear').addEventListener('click', () => {
+      if (movements.length && confirm('Effacer toute la liste des mouvements ?')) { movements = []; render(); }
+    });
+
+    $('copyBtn').addEventListener('click', copyCode);
+    $('downloadBtn').addEventListener('click', downloadCode);
+    render();
+  }
+
+  function render() {
+    const ol = $('mvList');
+    ol.innerHTML = '';
+    movements.forEach((m, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1; n.setAttribute('aria-hidden', 'true');
+      const t = document.createElement('div'); t.className = 't';
+      const strong = document.createElement('strong');
+      strong.textContent = (m.action === 'avancer' && m.puissance < 0) ? 'Reculer' : LABELS[m.action];
+      const small = document.createElement('small');
+      small.textContent = 'Puissance ' + m.puissance + ' % · ' + m.duree + ' ms' + (m.action === 'translater' ? ' · angle ' + m.angle + '°' : '');
+      t.append(strong, small);
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'btn danger'; del.textContent = 'Supprimer';
+      del.setAttribute('aria-label', 'Supprimer le mouvement ' + (i + 1) + ' : ' + strong.textContent);
+      del.addEventListener('click', () => { movements.splice(i, 1); render(); });
+      li.append(n, t, del);
+      ol.appendChild(li);
+    });
+    $('mvEmpty').hidden = movements.length > 0;
+    $('mvCount').textContent = movements.length ? '(' + movements.length + ')' : '';
+    const total = movements.reduce((s, m) => s + m.duree, 0);
+    $('mvTotal').textContent = movements.length ? 'Durée totale : ' + total + ' ms (' + fmt(Math.round(total / 100) / 10) + ' s)' : '';
+    updateCode();
+  }
+
+  /* ---------------------- Génération du code ---------------------- */
+  function movementsLine() {
+    if (!movements.length) return '    #mouvements = []\n';
+    const items = movements.map((m) => m.action === 'translater'
+      ? '("' + m.action + '", ' + m.puissance + ', ' + m.duree + ', ' + m.angle + ')'
+      : '("' + m.action + '", ' + m.puissance + ', ' + m.duree + ')');
+    return '    mouvements = [' + items.join(', ') + ']\n';
+  }
+  function buildCode() {
+    const tpl = $('pyTemplate').textContent.replace(/^\n/, '');
+    return tpl.replace('%%OFFSETS%%', () => offsetsLine()).replace('%%MOUVEMENTS%%', () => movementsLine());
+  }
+  function updateCode() {
+    if (!$('codeArea')) return;
+    $('codeArea').value = buildCode();
+    const n = movements.length;
+    if (!currentModel) setMsg($('codeInfo'), '⚠️ Aucun rover choisi (étape 1) : offsets à 0. ' + (n ? n + ' mouvement(s) dans le code.' : 'Aucun mouvement : seuls les boutons A et B de démonstration sont actifs.'), 'warn');
+    else setMsg($('codeInfo'), '✔ Rover ' + currentModel + ' · ' + (n ? n + ' mouvement(s) dans le code.' : 'aucun mouvement : seuls les boutons A et B de démonstration sont actifs.'), 'ok');
+  }
+
+  function flash(text) {
+    const s = $('copyStatus');
+    s.textContent = text;
+    setTimeout(() => { s.textContent = ''; }, 2500);
+  }
+  function copyCode() {
+    const ta = $('codeArea');
+    const fallback = () => {
+      ta.focus(); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      flash(ok ? 'Code copié !' : 'Copie impossible : sélectionnez le code et copiez-le à la main.');
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(ta.value).then(() => flash('Code copié !'), fallback);
+    } else fallback();
+  }
+  function downloadCode() {
+    const blob = new Blob([$('codeArea').value], { type: 'text/x-python;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'rover_main.py';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+})();
+</script>
+</body>
+</html>
