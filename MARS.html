@@ -145,18 +145,25 @@
     font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:14px; line-height:1.45;
     white-space:pre; overflow:auto; tab-size:4;
   }
-  dialog.sim-dialog{width:min(1120px,96vw); max-height:96vh}
-  .sim-dialog .dlg-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:8px}
+  dialog.sim-dialog{
+    position:fixed; top:4vh; right:16px; left:auto; margin:0;
+    width:min(900px,calc(100vw - 32px)); max-height:92vh; min-width:min(360px,calc(100vw - 32px));
+    resize:both; overflow:hidden;
+  }
+  .sim-dialog .dlg-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:8px; cursor:move; touch-action:none}
   .sim-dialog .dlg-head h2{margin:0}
   .sim-dialog .dlg-body{padding-top:10px; padding-bottom:18px}
+  .sim-editor-heading{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px}
+  .sim-editor-heading h2{margin:0}
   .sim-layout{display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:16px; align-items:start}
-  .sim-arena{display:block; width:100%; height:auto; max-height:68vh; background:#f8fbff; border:1px solid var(--soft); border-radius:10px; touch-action:none}
+  .sim-arena{display:block; width:100%; height:auto; max-height:58vh; background:#f8fbff; border:1px solid var(--soft); border-radius:10px; touch-action:none}
   .sim-aside{display:grid; gap:12px}
   .sim-legend{display:grid; gap:6px; margin:0; padding:0; list-style:none; font-size:.9rem}
   .sim-legend li{display:flex; align-items:center; gap:8px}
   .sim-swatch{width:16px; height:16px; flex:none; border:1px solid rgba(0,0,0,.2); border-radius:50%}
   .sim-obstacle-swatch{width:16px; height:16px; flex:none; background:#e05252; border:1px solid #a62424}
   @media(max-width:760px){
+    dialog.sim-dialog{top:2vh; right:2vw; width:96vw; max-height:96vh; min-width:0; resize:none}
     .sim-layout{grid-template-columns:1fr}
     .sim-arena{max-height:none}
     .sim-aside{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
@@ -387,7 +394,10 @@
 
   <!-- 3 · Éditeur -->
   <section id="sec-editor" class="card" aria-labelledby="edTitle">
-    <h2 id="edTitle">3 · Éditeur de mouvements</h2>
+    <div class="sim-editor-heading">
+      <h2 id="edTitle">3 · Éditeur de mouvements</h2>
+      <button type="button" class="btn guide" id="simOpenBtn">🚀 Ouvrir la simulation</button>
+    </div>
     <div class="split">
       <form id="mvForm" novalidate>
         <h3>Ajouter un mouvement</h3>
@@ -440,7 +450,6 @@
     <div class="btns" style="margin:12px 0">
       <button type="button" class="btn" id="copyBtn">Copier le code</button>
       <button type="button" class="btn ghost" id="downloadBtn">Télécharger le code (.py)</button>
-      <button type="button" class="btn guide" id="simOpenBtn">🚀 Simuler dans l'arène</button>
       <span id="copyStatus" class="muted small" role="status" style="align-self:center"></span>
     </div>
     <label for="codeArea" class="small muted">Code MicroPython (modifiable)</label>
@@ -449,20 +458,18 @@
     <div class="btns"><button type="button" class="btn ghost" id="resetCodeBtn">Recréer le code depuis la liste de mouvements</button></div>
   </section>
 
-  <dialog id="simDialog" class="sim-dialog" aria-labelledby="simTitle">
+  <dialog id="simDialog" class="sim-dialog" aria-labelledby="simTitle" aria-describedby="simDescription">
     <div class="dlg-head">
       <h2 id="simTitle">Simulation de l'arène du Rover</h2>
       <button type="button" class="btn ghost" id="simCloseBtn" aria-label="Fermer la simulation">Fermer</button>
     </div>
     <div class="dlg-body">
-      <p>Visualisez la séquence choisie sur une arène octogonale. Jusqu'à huit rovers partent, un par côté, orientés vers le centre bleu; les tracés se recalculent à chaque modification du code.</p>
+      <p id="simDescription">Cette fenêtre reste ouverte pendant que vous ajoutez ou modifiez les mouvements. Déplacez-la par son en-tête ou redimensionnez-la depuis son coin inférieur droit. Jusqu'à huit rovers partent, un par côté, orientés vers le centre bleu.</p>
       <div class="grid sm" style="margin-bottom:14px">
-        <div class="field"><label for="simDiameter">Diamètre de l'arène (entre sommets opposés)</label><div class="unit"><input id="simDiameter" type="number" min="500" max="50000" step="100" value="4000" inputmode="numeric"><span>mm</span></div></div>
         <div class="field"><label for="simRovers">Nombre de départs (un rover par côté)</label><select id="simRovers"><option value="1">1 rover</option><option value="2">2 rovers</option><option value="3">3 rovers</option><option value="4">4 rovers</option><option value="5">5 rovers</option><option value="6">6 rovers</option><option value="7">7 rovers</option><option value="8" selected>8 rovers</option></select></div>
         <div class="field"><label for="simSequence">Séquence du code à simuler</label><select id="simSequence"><option value="sequence_auto">Séquence automatique</option><option value="sequence_A">Démo du bouton A</option><option value="sequence_B">Démo du bouton B</option></select></div>
-        <div class="field"><label for="simWheelbase">Écartement des roues (pour tourner)</label><div class="unit"><input id="simWheelbase" type="number" min="1" max="2000" step="1" value="250" inputmode="numeric"><span>mm</span></div></div>
       </div>
-      <p class="small muted">La grille fait 200 mm par case. La distance est estimée à partir des mesures de performance (100 % : 1 257 mm en 10 s). Les virages utilisent l'écartement des roues; la simulation ne reproduit pas les capteurs, les délais ni les glissements réels.</p>
+      <p class="small muted">Arène de référence : 4 000 mm de diamètre entre sommets opposés. La grille fait 200 mm par case. La distance est estimée à partir des mesures de performance (100 % : 1 257 mm en 10 s). Les virages utilisent le diamètre de rotation du rover déjà renseigné dans les outils de calcul; la simulation ne reproduit pas les capteurs, les délais ni les glissements réels.</p>
       <div class="sim-layout">
         <svg id="simArena" class="sim-arena" viewBox="0 0 680 620" role="img" aria-label="Arène octogonale avec la trajectoire des rovers"></svg>
         <aside class="sim-aside" aria-label="Outils et légende de la simulation">
@@ -1375,6 +1382,7 @@ while True:
   /* ---------------------- Simulation de l'arène ---------------------- */
   const SIM_COLORS = ['#d62828', '#147d3f', '#7b2cbf', '#e67700', '#0066b1', '#a23b72', '#008b8b', '#555b61'];
   const SIM_GRID = 200;
+  const SIM_ARENA_DIAMETER = 4000;
   const SIM_VIEW = { cx: 310, cy: 300, radius: 260 };
   const simObstacles = new Set();
   let simPaintingEnabled = true;
@@ -1482,17 +1490,35 @@ while True:
   function initSimulator() {
     const dialog = $('simDialog'), svg = $('simArena');
     $('simOpenBtn').addEventListener('click', () => {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) dialog.show();
       renderSimulator();
     });
     $('simCloseBtn').addEventListener('click', () => dialog.close());
-    ['simDiameter', 'simRovers', 'simSequence', 'simWheelbase'].forEach((id) => {
+    ['simRovers', 'simSequence'].forEach((id) => {
       $(id).addEventListener('input', renderSimulator);
       $(id).addEventListener('change', renderSimulator);
     });
-    $('rotDiam').addEventListener('input', () => {
-      $('simWheelbase').value = $('rotDiam').value;
-      if (dialog.open) renderSimulator();
+    $('rotDiam').addEventListener('input', renderSimulator);
+    $('simDialog').querySelector('.dlg-head').addEventListener('pointerdown', (event) => {
+      if (event.target.closest('button')) return;
+      const bounds = dialog.getBoundingClientRect();
+      const dragOffsetX = event.clientX - bounds.left;
+      const dragOffsetY = event.clientY - bounds.top;
+      function move(pointerEvent) {
+        const left = Math.max(0, Math.min(window.innerWidth - dialog.offsetWidth, pointerEvent.clientX - dragOffsetX));
+        const top = Math.max(0, Math.min(window.innerHeight - 80, pointerEvent.clientY - dragOffsetY));
+        dialog.style.left = left + 'px';
+        dialog.style.right = 'auto';
+        dialog.style.top = top + 'px';
+      }
+      function stop() {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', stop);
+        window.removeEventListener('pointercancel', stop);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
     });
     $('simPaintBtn').addEventListener('click', () => {
       simPaintingEnabled = !simPaintingEnabled;
@@ -1532,17 +1558,20 @@ while True:
       });
     });
     svg.addEventListener('lostpointercapture', () => { simPointerPainting = false; });
-    dialog.addEventListener('close', () => { simPointerPainting = false; });
+    dialog.addEventListener('close', () => {
+      simPointerPainting = false;
+      $('simOpenBtn').focus();
+    });
   }
 
   function renderSimulator() {
-    const diameter = num($('simDiameter'));
-    const wheelbase = num($('simWheelbase'));
+    const diameter = SIM_ARENA_DIAMETER;
+    const wheelbase = num($('rotDiam'));
     const roverCount = parseInt($('simRovers').value, 10);
     const svg = $('simArena');
     svg.replaceChildren();
-    if (!(diameter >= 500 && diameter <= 20000) || !(wheelbase > 0) || !Number.isInteger(roverCount) || roverCount < 1 || roverCount > 8) {
-      setMsg($('simStatus'), 'Vérifiez le diamètre (500 à 20 000 mm) et l’écartement des roues (supérieur à 0).', 'err');
+    if (!(wheelbase > 0) || !Number.isInteger(roverCount) || roverCount < 1 || roverCount > 8) {
+      setMsg($('simStatus'), 'Le diamètre de rotation du rover doit être supérieur à 0 pour calculer les virages.', 'err');
       return;
     }
 
