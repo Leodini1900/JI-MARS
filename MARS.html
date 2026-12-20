@@ -145,6 +145,22 @@
     font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace; font-size:14px; line-height:1.45;
     white-space:pre; overflow:auto; tab-size:4;
   }
+  dialog.sim-dialog{width:min(1120px,96vw); max-height:96vh}
+  .sim-dialog .dlg-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:8px}
+  .sim-dialog .dlg-head h2{margin:0}
+  .sim-dialog .dlg-body{padding-top:10px; padding-bottom:18px}
+  .sim-layout{display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:16px; align-items:start}
+  .sim-arena{display:block; width:100%; height:auto; max-height:68vh; background:#f8fbff; border:1px solid var(--soft); border-radius:10px; touch-action:none}
+  .sim-aside{display:grid; gap:12px}
+  .sim-legend{display:grid; gap:6px; margin:0; padding:0; list-style:none; font-size:.9rem}
+  .sim-legend li{display:flex; align-items:center; gap:8px}
+  .sim-swatch{width:16px; height:16px; flex:none; border:1px solid rgba(0,0,0,.2); border-radius:50%}
+  .sim-obstacle-swatch{width:16px; height:16px; flex:none; background:#e05252; border:1px solid #a62424}
+  @media(max-width:760px){
+    .sim-layout{grid-template-columns:1fr}
+    .sim-arena{max-height:none}
+    .sim-aside{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+  }
 
   /* ---------- Tableaux & graphiques ---------- */
   .table-scroll{overflow-x:auto; border:1px solid var(--soft); border-radius:10px; -webkit-overflow-scrolling:touch}
@@ -424,11 +440,43 @@
     <div class="btns" style="margin:12px 0">
       <button type="button" class="btn" id="copyBtn">Copier le code</button>
       <button type="button" class="btn ghost" id="downloadBtn">Télécharger le code (.py)</button>
+      <button type="button" class="btn guide" id="simOpenBtn">🚀 Simuler dans l'arène</button>
       <span id="copyStatus" class="muted small" role="status" style="align-self:center"></span>
     </div>
-    <label for="codeArea" class="small muted">Code généré (lecture seule)</label>
-    <textarea id="codeArea" class="code" readonly spellcheck="false" autocapitalize="off" wrap="off"></textarea>
+    <label for="codeArea" class="small muted">Code MicroPython (modifiable)</label>
+    <textarea id="codeArea" class="code" spellcheck="false" autocapitalize="off" wrap="off" aria-describedby="codeEditHint"></textarea>
+    <p id="codeEditHint" class="small muted">La simulation suit les mouvements actifs écrits dans ce code. Si vous modifiez le code à la main, utilisez « Recréer le code » pour revenir à la liste de mouvements.</p>
+    <div class="btns"><button type="button" class="btn ghost" id="resetCodeBtn">Recréer le code depuis la liste de mouvements</button></div>
   </section>
+
+  <dialog id="simDialog" class="sim-dialog" aria-labelledby="simTitle">
+    <div class="dlg-head">
+      <h2 id="simTitle">Simulation de l'arène du Rover</h2>
+      <button type="button" class="btn ghost" id="simCloseBtn" aria-label="Fermer la simulation">Fermer</button>
+    </div>
+    <div class="dlg-body">
+      <p>Visualisez la séquence choisie sur une arène octogonale. Jusqu'à huit rovers partent, un par côté, orientés vers le centre bleu; les tracés se recalculent à chaque modification du code.</p>
+      <div class="grid sm" style="margin-bottom:14px">
+        <div class="field"><label for="simDiameter">Diamètre de l'arène (entre sommets opposés)</label><div class="unit"><input id="simDiameter" type="number" min="500" max="50000" step="100" value="4000" inputmode="numeric"><span>mm</span></div></div>
+        <div class="field"><label for="simRovers">Nombre de départs (un rover par côté)</label><select id="simRovers"><option value="1">1 rover</option><option value="2">2 rovers</option><option value="3">3 rovers</option><option value="4">4 rovers</option><option value="5">5 rovers</option><option value="6">6 rovers</option><option value="7">7 rovers</option><option value="8" selected>8 rovers</option></select></div>
+        <div class="field"><label for="simSequence">Séquence du code à simuler</label><select id="simSequence"><option value="sequence_auto">Séquence automatique</option><option value="sequence_A">Démo du bouton A</option><option value="sequence_B">Démo du bouton B</option></select></div>
+        <div class="field"><label for="simWheelbase">Écartement des roues (pour tourner)</label><div class="unit"><input id="simWheelbase" type="number" min="1" max="2000" step="1" value="250" inputmode="numeric"><span>mm</span></div></div>
+      </div>
+      <p class="small muted">La grille fait 200 mm par case. La distance est estimée à partir des mesures de performance (100 % : 1 257 mm en 10 s). Les virages utilisent l'écartement des roues; la simulation ne reproduit pas les capteurs, les délais ni les glissements réels.</p>
+      <div class="sim-layout">
+        <svg id="simArena" class="sim-arena" viewBox="0 0 680 620" role="img" aria-label="Arène octogonale avec la trajectoire des rovers"></svg>
+        <aside class="sim-aside" aria-label="Outils et légende de la simulation">
+          <div>
+            <button type="button" class="btn" id="simPaintBtn" aria-pressed="true">🖉 Dessiner les obstacles</button>
+            <p class="small muted" style="margin-top:6px">Cliquez ou faites glisser sur les cases pour ajouter/retirer un obstacle.</p>
+            <button type="button" class="btn danger" id="simClearBtn">Effacer les obstacles</button>
+          </div>
+          <ul id="simLegend" class="sim-legend" aria-label="Légende des départs"></ul>
+          <p id="simStatus" class="msg" role="status" aria-live="polite"></p>
+        </aside>
+      </div>
+    </div>
+  </dialog>
 
   <footer>ESME — Journée d'Immersion • Rover M.A.R.S</footer>
 </div>
@@ -930,6 +978,7 @@ while True:
     initTriangle();
     initRotation();
     initEditor();
+    initSimulator();
   }
 
   /* ---------------------- Modèle de rover & offsets ---------------------- */
@@ -1221,6 +1270,7 @@ while True:
 
   /* ---------------------- Éditeur de mouvements ---------------------- */
   let movements = [];
+  let codeManuallyEdited = false;
   const LABELS = { avancer: 'Avancer', tourner: 'Tourner', translater: 'Translater' };
 
   function initEditor() {
@@ -1247,6 +1297,14 @@ while True:
 
     $('copyBtn').addEventListener('click', copyCode);
     $('downloadBtn').addEventListener('click', downloadCode);
+    $('codeArea').addEventListener('input', () => {
+      codeManuallyEdited = true;
+      updateCode();
+    });
+    $('resetCodeBtn').addEventListener('click', () => {
+      codeManuallyEdited = false;
+      updateCode();
+    });
     render();
   }
 
@@ -1303,10 +1361,288 @@ while True:
   }
   function updateCode() {
     if (!$('codeArea')) return;
-    $('codeArea').value = buildCode();
+    if (!codeManuallyEdited) $('codeArea').value = buildCode();
     const n = movements.length;
-    if (!currentModel) setMsg($('codeInfo'), '⚠️ Aucun rover choisi (étape 1) : offsets à 0. ' + (n ? n + ' mouvement(s) dans le code.' : 'Aucun mouvement : seuls les boutons A et B de démonstration sont actifs.'), 'warn');
-    else setMsg($('codeInfo'), '✔ Rover ' + currentModel + ' · ' + (n ? n + ' mouvement(s) dans le code.' : 'aucun mouvement : seuls les boutons A et B de démonstration sont actifs.'), 'ok');
+    let message = !currentModel
+      ? '⚠️ Aucun rover choisi (étape 1) : offsets à 0. '
+      : '✔ Rover ' + currentModel + ' · ';
+    message += n ? n + ' mouvement(s) dans le code.' : 'Aucun mouvement : seuls les boutons A et B de démonstration sont actifs.';
+    if (codeManuallyEdited) message += ' Code modifié à la main : la liste de mouvements ne le remplace pas; utilisez « Recréer le code » pour la resynchroniser.';
+    setMsg($('codeInfo'), message, codeManuallyEdited ? 'warn' : currentModel ? 'ok' : 'warn');
+    if ($('simDialog').open) renderSimulator();
+  }
+
+  /* ---------------------- Simulation de l'arène ---------------------- */
+  const SIM_COLORS = ['#d62828', '#147d3f', '#7b2cbf', '#e67700', '#0066b1', '#a23b72', '#008b8b', '#555b61'];
+  const SIM_GRID = 200;
+  const SIM_VIEW = { cx: 310, cy: 300, radius: 260 };
+  const simObstacles = new Set();
+  let simPaintingEnabled = true;
+  let simPointerPainting = false;
+  let simPaintValue = true;
+
+  function parseSequence(source, name) {
+    const activeCode = source.split('\n').map((line) => line.replace(/#.*$/, '')).join('\n');
+    const assignment = new RegExp('(?:^|\\n)\\s*' + name + '\\s*=\\s*\\[([\\s\\S]*?)\\]').exec(activeCode);
+    if (!assignment) return { moves: [], found: false, skipped: 0 };
+    const tuplePattern = /\(\s*(['"])(avancer|tourner|translater)\1\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?:\s*,\s*(-?\d+(?:\.\d+)?))?\s*\)/g;
+    const moves = [];
+    let skipped = 0;
+    for (const match of assignment[1].matchAll(tuplePattern)) {
+      const move = { action: match[2], power: Number(match[3]), duration: Number(match[4]), angle: match[5] === undefined ? 0 : Number(match[5]) };
+      if (!Number.isFinite(move.power) || move.power < -100 || move.power > 100 ||
+          !Number.isFinite(move.duration) || move.duration <= 0 ||
+          (move.action === 'translater' && (match[5] === undefined || Math.abs(move.angle) > 90))) {
+        skipped++;
+      } else {
+        moves.push(move);
+      }
+      if (moves.length >= 1000) break;
+    }
+    return { moves: moves, found: true, skipped: skipped };
+  }
+
+  function distanceForPower(power, duration) {
+    const p = Math.abs(power);
+    const points = [{ p: 0, d: 0 }, ...PERF];
+    let distance = 0;
+    for (let i = 1; i < points.length; i++) {
+      if (p <= points[i].p) {
+        const low = points[i - 1], high = points[i];
+        distance = low.d + (p - low.p) * (high.d - low.d) / (high.p - low.p);
+        break;
+      }
+      distance = points[i].d;
+    }
+    return Math.sign(power) * distance * duration / 10000;
+  }
+
+  function octagonVertices(radius) {
+    return Array.from({ length: 8 }, (_, i) => {
+      const angle = -Math.PI / 2 + i * Math.PI / 4;
+      return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+    });
+  }
+
+  function pointInPolygon(point, vertices) {
+    let inside = false;
+    for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+      const a = vertices[i], b = vertices[j];
+      const cross = (point.y - a.y) * (b.x - a.x) - (point.x - a.x) * (b.y - a.y);
+      if (Math.abs(cross) < 1e-7 &&
+          point.x >= Math.min(a.x, b.x) - 1e-7 && point.x <= Math.max(a.x, b.x) + 1e-7 &&
+          point.y >= Math.min(a.y, b.y) - 1e-7 && point.y <= Math.max(a.y, b.y) + 1e-7) return true;
+      if ((a.y > point.y) !== (b.y > point.y) &&
+          point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  function obstacleKey(point) {
+    return Math.floor(point.x / SIM_GRID + 0.5) + ',' + Math.floor(point.y / SIM_GRID + 0.5);
+  }
+
+  function simulateRover(start, moves, wheelbase, vertices) {
+    const state = { points: [{ x: start.x, y: start.y }], heading: start.heading, collision: null };
+    for (const move of moves) {
+      if (move.action === 'tourner') {
+        const wheelTravel = distanceForPower(move.power, move.duration);
+        state.heading -= 2 * wheelTravel / wheelbase;
+        continue;
+      }
+      const distance = distanceForPower(move.power, move.duration);
+      const direction = state.heading + (move.action === 'translater' ? move.angle * Math.PI / 180 : 0);
+      const next = {
+        x: state.points[state.points.length - 1].x + distance * Math.cos(direction),
+        y: state.points[state.points.length - 1].y + distance * Math.sin(direction)
+      };
+      const from = state.points[state.points.length - 1];
+      const length = Math.hypot(next.x - from.x, next.y - from.y);
+      const samples = Math.min(2000, Math.max(1, Math.ceil(length / 50)));
+      let safe = from;
+      for (let i = 1; i <= samples; i++) {
+        const point = { x: from.x + (next.x - from.x) * i / samples, y: from.y + (next.y - from.y) * i / samples };
+        if (!pointInPolygon(point, vertices)) {
+          state.collision = { type: 'bord', point: safe };
+          break;
+        }
+        const key = obstacleKey(point);
+        if (simObstacles.has(key)) {
+          state.collision = { type: 'obstacle', point: safe, key: key };
+          break;
+        }
+        safe = point;
+      }
+      state.points.push(state.collision ? safe : next);
+      if (state.collision) break;
+    }
+    return state;
+  }
+
+  function initSimulator() {
+    const dialog = $('simDialog'), svg = $('simArena');
+    $('simOpenBtn').addEventListener('click', () => {
+      if (!dialog.open) dialog.showModal();
+      renderSimulator();
+    });
+    $('simCloseBtn').addEventListener('click', () => dialog.close());
+    ['simDiameter', 'simRovers', 'simSequence', 'simWheelbase'].forEach((id) => {
+      $(id).addEventListener('input', renderSimulator);
+      $(id).addEventListener('change', renderSimulator);
+    });
+    $('rotDiam').addEventListener('input', () => {
+      $('simWheelbase').value = $('rotDiam').value;
+      if (dialog.open) renderSimulator();
+    });
+    $('simPaintBtn').addEventListener('click', () => {
+      simPaintingEnabled = !simPaintingEnabled;
+      $('simPaintBtn').setAttribute('aria-pressed', String(simPaintingEnabled));
+      $('simPaintBtn').textContent = simPaintingEnabled ? '🖉 Dessiner les obstacles' : 'Activer le dessin des obstacles';
+    });
+    $('simClearBtn').addEventListener('click', () => {
+      simObstacles.clear();
+      renderSimulator();
+    });
+    function paintCell(target, value) {
+      const cell = target && target.closest('[data-cell]');
+      if (!cell) return;
+      const key = cell.getAttribute('data-cell');
+      if (value) simObstacles.add(key);
+      else simObstacles.delete(key);
+      cell.setAttribute('fill', value ? '#e05252' : 'transparent');
+      cell.setAttribute('fill-opacity', value ? '0.72' : '0');
+    }
+    svg.addEventListener('pointerdown', (event) => {
+      if (!simPaintingEnabled || !event.target.closest('[data-cell]')) return;
+      event.preventDefault();
+      simPointerPainting = true;
+      const cell = event.target.closest('[data-cell]');
+      simPaintValue = !simObstacles.has(cell.getAttribute('data-cell'));
+      paintCell(cell, simPaintValue);
+      svg.setPointerCapture(event.pointerId);
+    });
+    svg.addEventListener('pointermove', (event) => {
+      if (simPointerPainting) paintCell(event.target, simPaintValue);
+    });
+    ['pointerup', 'pointercancel'].forEach((type) => {
+      svg.addEventListener(type, () => {
+        if (!simPointerPainting) return;
+        simPointerPainting = false;
+        renderSimulator();
+      });
+    });
+    svg.addEventListener('lostpointercapture', () => { simPointerPainting = false; });
+    dialog.addEventListener('close', () => { simPointerPainting = false; });
+  }
+
+  function renderSimulator() {
+    const diameter = num($('simDiameter'));
+    const wheelbase = num($('simWheelbase'));
+    const roverCount = parseInt($('simRovers').value, 10);
+    const svg = $('simArena');
+    svg.replaceChildren();
+    if (!(diameter >= 500 && diameter <= 20000) || !(wheelbase > 0) || !Number.isInteger(roverCount) || roverCount < 1 || roverCount > 8) {
+      setMsg($('simStatus'), 'Vérifiez le diamètre (500 à 20 000 mm) et l’écartement des roues (supérieur à 0).', 'err');
+      return;
+    }
+
+    const worldRadius = diameter / 2;
+    const scale = SIM_VIEW.radius / worldRadius;
+    const vertices = octagonVertices(worldRadius);
+    const toScreen = (point) => ({ x: SIM_VIEW.cx + point.x * scale, y: SIM_VIEW.cy + point.y * scale });
+    const screenVertices = vertices.map(toScreen);
+    const polygonPoints = screenVertices.map((p) => p.x + ',' + p.y).join(' ');
+    const defs = svgEl('defs', {});
+    const clip = svgEl('clipPath', { id: 'simArenaClip' });
+    clip.appendChild(svgEl('polygon', { points: polygonPoints }));
+    defs.appendChild(clip);
+    svg.appendChild(defs);
+    svg.appendChild(svgEl('polygon', { points: polygonPoints, fill: '#fff', stroke: '#002D62', 'stroke-width': 3 }));
+
+    const grid = svgEl('g', { 'clip-path': 'url(#simArenaClip)', stroke: '#d9e0e8', 'stroke-width': 0.7 });
+    const minGrid = Math.floor(-worldRadius / SIM_GRID), maxGrid = Math.ceil(worldRadius / SIM_GRID);
+    for (let i = minGrid; i <= maxGrid; i++) {
+      const coordinate = i * SIM_GRID * scale;
+      grid.appendChild(svgEl('line', { x1: SIM_VIEW.cx + coordinate, x2: SIM_VIEW.cx + coordinate, y1: SIM_VIEW.cy - SIM_VIEW.radius, y2: SIM_VIEW.cy + SIM_VIEW.radius }));
+      grid.appendChild(svgEl('line', { x1: SIM_VIEW.cx - SIM_VIEW.radius, x2: SIM_VIEW.cx + SIM_VIEW.radius, y1: SIM_VIEW.cy + coordinate, y2: SIM_VIEW.cy + coordinate }));
+    }
+    svg.appendChild(grid);
+
+    const pathGroup = svgEl('g', { 'clip-path': 'url(#simArenaClip)' });
+    const cellGroup = svgEl('g', { 'clip-path': 'url(#simArenaClip)' });
+    for (let x = minGrid - 1; x <= maxGrid; x++) {
+      for (let y = minGrid - 1; y <= maxGrid; y++) {
+        const center = { x: x * SIM_GRID, y: y * SIM_GRID };
+        if (!pointInPolygon(center, vertices)) continue;
+        const key = x + ',' + y;
+        const cell = svgEl('rect', {
+          x: SIM_VIEW.cx + (center.x - SIM_GRID / 2) * scale,
+          y: SIM_VIEW.cy + (center.y - SIM_GRID / 2) * scale,
+          width: SIM_GRID * scale, height: SIM_GRID * scale,
+          fill: simObstacles.has(key) ? '#e05252' : 'transparent',
+          'fill-opacity': simObstacles.has(key) ? 0.72 : 0,
+          'data-cell': key, 'pointer-events': 'all'
+        });
+        cellGroup.appendChild(cell);
+      }
+    }
+
+    const sequenceName = $('simSequence').value;
+    const parsed = parseSequence($('codeArea').value, sequenceName);
+    const radius = worldRadius * Math.cos(Math.PI / 8) - Math.min(150, worldRadius / 4);
+    const starts = Array.from({ length: roverCount }, (_, i) => {
+      const angle = -Math.PI / 2 + (i + 0.5) * Math.PI / 4;
+      return { x: radius * Math.cos(angle), y: radius * Math.sin(angle), heading: angle + Math.PI };
+    });
+    const results = starts.map((start, i) => simulateRover(start, parsed.moves, wheelbase, vertices));
+
+    results.forEach((result, i) => {
+      const points = result.points.map(toScreen).map((p) => p.x + ',' + p.y).join(' ');
+      if (result.points.length > 1) pathGroup.appendChild(svgEl('polyline', {
+        points: points, fill: 'none', stroke: SIM_COLORS[i], 'stroke-width': 3.5,
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.9
+      }));
+      if (result.collision) {
+        const collisionPoint = toScreen(result.collision.point);
+        pathGroup.appendChild(svgEl('circle', { cx: collisionPoint.x, cy: collisionPoint.y, r: 8, fill: '#b42318', stroke: '#fff', 'stroke-width': 2 }));
+      }
+      const screenStart = toScreen(result.points[0]);
+      pathGroup.appendChild(svgEl('circle', { cx: screenStart.x, cy: screenStart.y, r: 4, fill: SIM_COLORS[i], stroke: '#fff', 'stroke-width': 1.5 }));
+      const end = result.points[result.points.length - 1];
+      const screenEnd = toScreen(end);
+      const arrowLength = 18;
+      pathGroup.appendChild(svgEl('line', {
+        x1: screenEnd.x, y1: screenEnd.y,
+        x2: screenEnd.x + Math.cos(result.heading) * arrowLength,
+        y2: screenEnd.y + Math.sin(result.heading) * arrowLength,
+        stroke: SIM_COLORS[i], 'stroke-width': 3, 'stroke-linecap': 'round'
+      }));
+      pathGroup.appendChild(svgEl('circle', { cx: screenEnd.x, cy: screenEnd.y, r: 5, fill: '#fff', stroke: SIM_COLORS[i], 'stroke-width': 2 }));
+    });
+    svg.appendChild(pathGroup);
+    svg.appendChild(cellGroup);
+    svg.appendChild(svgEl('circle', { cx: SIM_VIEW.cx, cy: SIM_VIEW.cy, r: 7, fill: '#1689e5', stroke: '#fff', 'stroke-width': 2 }));
+    svg.appendChild(svgEl('title', {}, 'Arène octogonale de ' + diameter + ' mm de diamètre, grille de 200 mm'));
+
+    const legend = $('simLegend');
+    legend.replaceChildren();
+    starts.forEach((_, i) => {
+      const item = document.createElement('li');
+      const swatch = document.createElement('span');
+      swatch.className = 'sim-swatch';
+      swatch.style.backgroundColor = SIM_COLORS[i];
+      swatch.setAttribute('aria-hidden', 'true');
+      item.append(swatch, document.createTextNode('Départ côté ' + (i + 1) + ' · rover ' + (i + 1)));
+      legend.appendChild(item);
+    });
+    const collisions = results.filter((result) => result.collision);
+    let status = parsed.moves.length
+      ? parsed.moves.length + ' mouvement(s) simulé(s) pour ' + roverCount + ' rover(s).'
+      : 'Aucun mouvement actif reconnu dans cette séquence.';
+    if (!parsed.found) status = 'Séquence « ' + sequenceName + ' » introuvable dans le code.';
+    if (parsed.skipped) status += ' ' + parsed.skipped + ' ligne(s) invalide(s) ignorée(s).';
+    if (collisions.length) status += ' Collision simulée pour ' + collisions.length + ' rover(s) : trajectoire arrêtée au premier obstacle ou bord.';
+    setMsg($('simStatus'), status, collisions.length ? 'warn' : parsed.moves.length ? 'ok' : 'warn');
   }
 
   function flash(text) {
