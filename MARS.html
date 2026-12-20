@@ -348,7 +348,7 @@
       </div>
     </details>
 
-    <details class="acc">
+    <details class="acc" open>
       <summary>Temps nécessaire pour une rotation</summary>
       <div class="acc-body">
         <p>Calcul automatique : <code>Temps (ms) = Angle (°) × π × Rayon (mm) ÷ (Vitesse (mm/s) × 180) × 1000</code></p>
@@ -361,7 +361,7 @@
             <div class="result"><span>Temps nécessaire pour la rotation</span><output id="rotOut" for="rotAngle rotSpeed rotDiam">—</output><span id="rotSec" class="muted"></span></div>
           </div>
           <figure>
-            <img src="rotation-rover.jpg" alt="Schéma de la rotation du rover : l'angle, la vitesse et le diamètre de rotation" loading="lazy" onerror="this.closest('figure').hidden=true">
+            <img src="./rotation-rover.jpg" alt="Schéma de la rotation du rover : l'angle, la vitesse et le diamètre de rotation" loading="eager">
             <figcaption>Le temps de rotation dépend de l'angle, de la vitesse et du diamètre de rotation.</figcaption>
           </figure>
         </div>
@@ -435,278 +435,370 @@
 
 <!-- Modèle du programme MicroPython (identique à la V1 ; seuls les offsets et la liste de mouvements sont injectés) -->
 <script type="text/plain" id="pyTemplate">
-# ===========================================================
-# Projet Rover MicroPython - JI (fusion calibration offsets) - VERSION CORRIGEE
-# ===========================================================
-import microbit as mb
-import gc
+from microbit import *
 import music
-import os
-notes = ["C4","C4","D4","C4","F4","E4"]
-# ===========================================================
-# 1️⃣ Configuration PCA9685
-# ===========================================================
-PCA_ADDR   = 0x40
-MODE1      = 0x00
-MODE2      = 0x01
-PRESCALE   = 0xFE
-LED0_ON_L  = 0x06
-SERVO_MIN  = 150
-SERVO_MAX  = 600
-# Mappage des servos PCA9685 (canaux)
-SERVO_FL, SERVO_RL, SERVO_RR, SERVO_FR, SERVO_MAST = 9, 11, 13, 15, 0
-# Pour la calibration (index logique 0→4)
-# ordre logique : 0=RL,1=FL,2=FR,3=RR,4=MAT
-servo_map = [SERVO_RL, SERVO_FL, SERVO_FR, SERVO_RR, SERVO_MAST]
-# Valeurs par défaut des offsets => voir carte d'identité sur la boite de votre ROVER.
+import utime
+
+# =====================================================
+# ================== OFFSETS SERVOS ===================
+# ==Retirer le # pour activer l'offset de votre ROVER==
+# =====================================================
 %%OFFSETS%%
-# Vérifie si le fichier offsets.txt existe déjà
-if "offsets.txt" not in os.listdir():
-    try:
-        with open("offsets.txt", "w") as f:
-            f.write(";".join(str(x) for x in default_offsets))
-        print("Fichier offsets.txt créé avec :", default_offsets)
-    except Exception as e:
-        print("Erreur lors de la création du fichier offsets.txt :", e)
-else:
-    print("Fichier offsets.txt déjà présent, aucune action effectuée.")
-# Moteurs
-M_LEFT_FWD, M_LEFT_BWD = mb.pin1, mb.pin12
-M_RIGHT_FWD, M_RIGHT_BWD = mb.pin8, mb.pin0
-# Buffer I2C
+# =====================================================
+# ================== CONFIG SON =======================
+# =====================================================
+SOUND_PIN = pin16
+set_volume(255) # 0 to 255
+
+dist_mini = 4   # distance minimale de sécurité (cm)
+
+# =====================================================
+# ================== SON RADAR ========================
+# =====================================================
+BEEP_MIN_FREQ = 500
+BEEP_MAX_FREQ = 5000
+
+BEEP_DURATION = 40       # durée du bip (ms)
+BEEP_MIN_DELAY = 25     # objet proche
+BEEP_MAX_DELAY = 1000   # objet éloigné
+
+_last_beep_time = 0
+
+
+def radar_sound(distance):
+    """Bip radar proportionnel à la distance"""
+    global _last_beep_time
+    now = running_time()
+
+    # Silence au-delà de 250 cm
+    if distance > 250:
+        return
+
+    # Sécurité collision
+    if distance <= dist_mini:
+        set_motor(-100, -100)
+        sleep(100)
+        stop_motor()
+
+    # Clamp distance
+    d = max(dist_mini, min(250, distance))
+
+    # Fréquence inversement proportionnelle à la distance
+    freq = int(
+        BEEP_MIN_FREQ +
+        (250 - d) * (BEEP_MAX_FREQ - BEEP_MIN_FREQ) / 240
+    )
+
+    # Délai entre bips
+    delay = int(
+        BEEP_MIN_DELAY +
+        (d - 10) * (BEEP_MAX_DELAY - BEEP_MIN_DELAY) / 240
+    )
+
+    # Bip non bloquant
+    if now - _last_beep_time >= delay:
+        _last_beep_time = now
+        music.pitch(freq, BEEP_DURATION, pin=SOUND_PIN)
+
+
+# =====================================================
+# ================== ULTRASON =========================
+# =====================================================
+US_PIN = pin13
+US_PERIOD_MS = 100
+_last_us_time = 0
+
+
+def mesure_distance_us():
+    """Mesure distance ultrason (cm)"""
+    US_PIN.write_digital(0)
+    utime.sleep_us(2)
+    US_PIN.write_digital(1)
+    utime.sleep_us(10)
+    US_PIN.write_digital(0)
+
+    start = utime.ticks_us()
+    while US_PIN.read_digital() == 0:
+        if utime.ticks_diff(utime.ticks_us(), start) > 30000:
+            return 250
+
+    start = utime.ticks_us()
+    while US_PIN.read_digital() == 1:
+        if utime.ticks_diff(utime.ticks_us(), start) > 30000:
+            return 250
+
+    return max(dist_mini, int(utime.ticks_diff(utime.ticks_us(), start) / 58))
+
+
+# =====================================================
+# ================== LED SPIRALE ======================
+# =====================================================
+SPIRAL = [
+    (0,0),(1,0),(2,0),(3,0),(4,0),
+    (4,1),(4,2),(4,3),(4,4),
+    (3,4),(2,4),(1,4),(0,4),
+    (0,3),(0,2),(0,1),
+    (1,1),(2,1),(3,1),
+    (3,2),(3,3),
+    (2,3),(1,3),
+    (1,2),(2,2)
+]
+
+
+def affiche_spirale(d):
+    """Affichage distance sur LEDs"""
+    display.clear()
+    leds = int((250 - d) * 25 / 240)
+    for i in range(min(leds, 25)):
+        x, y = SPIRAL[i]
+        display.set_pixel(x, y, 9)
+
+
+# =====================================================
+# ================== MOTEURS ==========================
+# =====================================================
+M_LEFT_FWD, M_LEFT_BWD = pin1, pin12
+M_RIGHT_FWD, M_RIGHT_BWD = pin8, pin0
+
+
+def set_motor(l, r):
+    """Commande moteurs gauche / droite"""
+    l = max(-100, min(100, l)) * 10
+    r = max(-100, min(100, r)) * 10
+
+    M_LEFT_FWD.write_analog(l if l > 0 else 0)
+    M_LEFT_BWD.write_analog(-l if l < 0 else 0)
+    M_RIGHT_FWD.write_analog(r if r > 0 else 0)
+    M_RIGHT_BWD.write_analog(-r if r < 0 else 0)
+
+
+def stop_motor():
+    for p in (M_LEFT_FWD, M_LEFT_BWD, M_RIGHT_FWD, M_RIGHT_BWD):
+        p.write_digital(0)
+
+
+# =====================================================
+# ================== PCA9685 / SERVOS =================
+# =====================================================
+PCA_ADDR = 0x40
+LED0_ON_L = 0x06
+SERVO_MIN = 150
+SERVO_MAX = 600
+
+SERVO_FL, SERVO_RL, SERVO_FR, SERVO_RR, SERVO_MAST = 9, 11, 15, 13, 0
+servo_map = [SERVO_RL, SERVO_FL, SERVO_FR, SERVO_RR, SERVO_MAST]
+
 i2c_buf = bytearray(5)
-# ===========================================================
-# 2️⃣ Fonctions offsets (sauvegarde / chargement) - robustes
-# ===========================================================
+
+#offsets = [-4, -13, 12, -1, -6]
+
+
 def load_offsets():
-    global offsets
-    # Valeurs par défaut à saisir
-    offsets = [0, 0, 0, 0, 0]
     try:
-        # Tente de lire les offsets depuis le fichier
         with open("offsets.txt") as f:
-            data = f.read().strip().split(";")
-            parsed = []
-            for x in data:
-                try:
-                    parsed.append(int(x))
-                except:
-                    parsed.append(0)
-            # Remplacer les valeurs par défaut par celles lues (longueur 5)
-            for i in range(min(len(parsed), 5)):
-                offsets[i] = parsed[i]
+            data = f.read().split(";")
+            for i in range(min(5, len(data))):
+                offsets[i] = int(data[i])
     except:
-        # En cas d'erreur de lecture, créer le fichier avec les valeurs par défaut
-        with open("offsets.txt", "w") as f:
-            f.write(";".join(str(x) for x in offsets))
+        save_offsets()
+
+
 def save_offsets():
     try:
         with open("offsets.txt", "w") as f:
-            txt = ";".join(str(x) for x in offsets)
-            f.write(txt)
+            f.write(";".join(str(x) for x in offsets))
     except:
         pass
-# ===========================================================
-# Helper : obtenir offset à partir d'un canal PCA9685
-# ===========================================================
-def get_offset_for_channel(servo_channel):
-    """
-    Retourne l'offset (en degrés) pour le canal PCA9685 donné.
-    Si le canal n'est pas dans servo_map -> retourne 0.
-    """
+
+
+def get_offset(channel):
     try:
-        idx = servo_map.index(servo_channel)
-        return offsets[idx]
-    except ValueError:
-        return 0
-# ===========================================================
-# 3️⃣ Initialisation PCA9685
-# ===========================================================
-def pca_init():
-    try:
-        mb.i2c.init(freq=100000, sda=mb.pin20, scl=mb.pin19)
-        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0x00]))
-        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0x10]))
-        mb.i2c.write(PCA_ADDR, bytes([PRESCALE, 0x65]))
-        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0x80]))
-        mb.i2c.write(PCA_ADDR, bytes([MODE2, 0x04]))
-        mb.i2c.write(PCA_ADDR, bytes([MODE1, 0xA1]))
-        mb.sleep(20)
-        return True
+        return offsets[servo_map.index(channel)]
     except:
-        return False
-# ===========================================================
-# 4️⃣ Commande servos (avec offsets appliqués correctement)
-# ===========================================================
-def set_servo_angle(servo_channel, angle):
-    # Récupère l'offset pour ce canal (fonct. helper)
-    off = get_offset_for_channel(servo_channel)
-    angle_with_offset = angle + off
-    # sécurisation bornes
-    angle_with_offset = max(0, min(180, angle_with_offset))
-    pulse = SERVO_MIN + int((angle_with_offset * (SERVO_MAX - SERVO_MIN)) / 180)
-    off_l = pulse & 0xFF
-    off_h = (pulse >> 8) & 0x0F
-    base = LED0_ON_L + (servo_channel << 2)
+        return 0
+
+
+def pca_init():
+    i2c.init(freq=100000, sda=pin20, scl=pin19)
+    i2c.write(PCA_ADDR, bytes([0x00, 0x00]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0x10]))
+    i2c.write(PCA_ADDR, bytes([0xFE, 0x65]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0x80]))
+    i2c.write(PCA_ADDR, bytes([0x01, 0x04]))
+    i2c.write(PCA_ADDR, bytes([0x00, 0xA1]))
+
+
+def set_servo(channel, angle):
+    angle = max(0, min(180, angle + get_offset(channel)))
+    pulse = SERVO_MIN + int(angle * (SERVO_MAX - SERVO_MIN) / 180)
+    base = LED0_ON_L + (channel << 2)
+
     i2c_buf[0] = base
-    i2c_buf[1] = 0x00
-    i2c_buf[2] = 0x00
-    i2c_buf[3] = off_l
-    i2c_buf[4] = off_h
-    mb.i2c.write(PCA_ADDR, i2c_buf)
-def rotate_servos():
-    stop_motors(False)
-    set_servo_angle(SERVO_FL, 135)
-    set_servo_angle(SERVO_RL, 45)
-    set_servo_angle(SERVO_FR, 45)
-    set_servo_angle(SERVO_RR, 135)
-    set_servo_angle(SERVO_MAST, 160)
-    set_servo_angle(SERVO_MAST, 20); mb.sleep(300)
-    set_servo_angle(SERVO_MAST, 160); mb.sleep(300)
-    set_servo_angle(SERVO_MAST, 90); mb.sleep(300)
+    i2c_buf[1] = 0
+    i2c_buf[2] = 0
+    i2c_buf[3] = pulse & 0xFF
+    i2c_buf[4] = (pulse >> 8) & 0x0F
+
+    i2c.write(PCA_ADDR, i2c_buf)
+
+
 def center_servos():
-    stop_motors(False)
-    set_servo_angle(SERVO_FL, 90)
-    set_servo_angle(SERVO_RL, 90)
-    set_servo_angle(SERVO_FR, 90)
-    set_servo_angle(SERVO_RR, 90)
-    set_servo_angle(SERVO_MAST, 90)
-def Translater(A=0):
-    stop_motors(False)
-    set_servo_angle(SERVO_FL, 90 + A)
-    set_servo_angle(SERVO_RL, 90 + A)
-    set_servo_angle(SERVO_FR, 90 + A)
-    set_servo_angle(SERVO_RR, 90 + A)
-    set_servo_angle(SERVO_MAST, 90 - A)
-# ===========================================================
-# 5️⃣ Commande moteurs
-# ===========================================================
-def set_motor_speed(l, r):
-    l = max(-100, min(100, l)) * 10
-    r = max(-100, min(100, r)) * 10
-    if l >= 0:
-        M_LEFT_FWD.write_analog(l); M_LEFT_BWD.write_analog(0)
-    else:
-        M_LEFT_FWD.write_analog(0); M_LEFT_BWD.write_analog(-l)
-    if r >= 0:
-        M_RIGHT_FWD.write_analog(r); M_RIGHT_BWD.write_analog(0)
-    else:
-        M_RIGHT_FWD.write_analog(0); M_RIGHT_BWD.write_analog(-r)
-def stop_motors(frein=False):
-    v = 1 if frein else 0
-    M_LEFT_FWD.write_digital(v); M_LEFT_BWD.write_digital(v)
-    M_RIGHT_FWD.write_digital(v); M_RIGHT_BWD.write_digital(v)
-# ===========================================================
-# 6️⃣ Déplacements simplifiés
-# ===========================================================
-def avancer(p): center_servos(); set_motor_speed(p, p)
-def translater(p, A): Translater(A); set_motor_speed(p, p)
-def tourner(p): rotate_servos(); set_motor_speed(-p, p)
-# ===========================================================
-# 7️⃣ MODE CALIBRATION AU DÉMARRAGE (entrée IMMEDIATE)
-# ===========================================================
+    for s in servo_map:
+        set_servo(s, 90)
+# =====================================================
+# ================== MOUVEMENTS SERVOS ================
+# =====================================================
+def rotate_servos():
+    """Rotation sur place"""
+    set_servo(SERVO_FL, 135)
+    set_servo(SERVO_RL, 45)
+    set_servo(SERVO_FR, 45)
+    set_servo(SERVO_RR, 135)
+
+
+def translater_servos(angle):
+    """Translation latérale"""
+    set_servo(SERVO_FL, 90 + angle)
+    set_servo(SERVO_RL, 90 + angle)
+    set_servo(SERVO_FR, 90 + angle)
+    set_servo(SERVO_RR, 90 + angle)
+    set_servo(SERVO_MAST, 90 - angle)
+
+
+# =====================================================
+# ================== CALIBRATION ======================
+# =====================================================
 def calibration_mode():
-    mb.display.clear()
-    mb.display.show(mb.Image.TARGET)
-    mb.sleep(2000)
-    mb.display.clear()
-    servo_index = 0
+    """Mode réglage offsets servos"""
+    display.show(Image.TARGET)
+    sleep(1000)
+    display.clear()
+
+    idx = 0
     while True:
-        servo_channel = servo_map[servo_index]
-        mb.display.show(str(servo_index))
-        # Met le servo en position de réglage (90° + offset)
-        set_servo_angle(servo_channel, 90)
-        # A = +1°
-        if mb.button_a.is_pressed():
-            offsets[servo_index] += 1
-            set_servo_angle(servo_channel, 90)
-            while mb.button_a.is_pressed():
-                mb.sleep(10)
-        # B = -1°
-        if mb.button_b.is_pressed():
-            offsets[servo_index] -= 1
-            set_servo_angle(servo_channel, 90)
-            while mb.button_b.is_pressed():
-                mb.sleep(10)
-        # Logo → servo suivant + sauvegarde
-        if mb.pin_logo.is_touched():
+        ch = servo_map[idx]
+        display.show(str(idx))
+        set_servo(ch, 90)
+
+        if button_a.is_pressed():
+            offsets[idx] += 1
+            sleep(150)
+
+        if button_b.is_pressed():
+            offsets[idx] -= 1
+            sleep(150)
+
+        if pin_logo.is_touched():
             save_offsets()
-            mb.display.show(mb.Image.HAPPY)
-            mb.sleep(200)
-            mb.display.clear()
-            servo_index += 1
-            # anti-rebond
-            while mb.pin_logo.is_touched():
-                mb.sleep(10)
-            if servo_index > 4:
-                mb.display.clear()
+            idx += 1
+            sleep(300)
+            if idx >= 5:
+                display.show(Image.HAPPY)
+                sleep(500)
+                display.clear()
                 return
-        mb.sleep(200)
+
+
 def detect_calibration():
-    # Entrée immédiate si logo touché au démarrage
-    if mb.pin_logo.is_touched():
+    """Entrée calibration au démarrage"""
+    if pin_logo.is_touched():
         calibration_mode()
-    # sinon on démarre normalement
-# ===========================================================
-# 🎬 8️⃣ LECTURE OFFSETS + AUTO CALIBRATION + BOUCLE PRINCIPALE
-# ===========================================================
+
+
+# =====================================================
+# ================ CONF_SEQUENCES =====================
+# =====================================================
+
+sequence_A = [("avancer", 100, 10000), ("tourner", -100, 1000)]
+sequence_B = [("translater", 100, 2000, 45)]
+
+queue = []
+index_auto = 0
+move_active = False
+move_start = 0
+move_dur = 0
+
+
+def start_move(act, pwr, dur, ang=0):
+    """Lance un mouvement"""
+    global move_active, move_start, move_dur
+    move_active = True
+    move_start = running_time()
+    move_dur = dur
+
+    if act == "avancer":
+        center_servos()
+        set_motor(pwr, pwr)
+
+    elif act == "tourner":
+        rotate_servos()
+        set_motor(-pwr, pwr)
+
+    elif act == "translater":
+        translater_servos(ang)
+        set_motor(pwr, pwr)
+
+
+def update_move():
+    """Arrêt automatique du mouvement"""
+    global move_active
+    if move_active and running_time() - move_start >= move_dur:
+        stop_motor()
+        move_active = False
+
+
+# =====================================================
+# ================== DEMARRAGE ========================
+# =====================================================
 load_offsets()
+print('offset', offsets)
 pca_init()
-mb.sleep(20)
-# Affichage des offsets dans le REPL pour consultation
-print("Offsets chargés :", offsets)
 detect_calibration()
-# initialisation par défaut pour éviter NameError
-mouvements = []
-# Démarrage normal
-music.play(notes, pin=mb.pin16)
-while True:
-    if not pca_init():
-        print("Carte non connectée I2C absant")
-        #exit()
-    center_servos()
-    mb.sleep(500)
-    gc.collect()
-    if not mb.pin5.read_digital():
-        mouvements = [
-            ("avancer", 100, 2000),
-            ("tourner", -100, 2000),
-        ]
-        music.play(music.POWER_UP, pin=mb.pin16)
-    if not mb.pin11.read_digital():
-        mouvements = [
-            ("translater", 100, 2000, 45)
-        ]
-        music.play(music.POWER_DOWN, pin=mb.pin16)
+center_servos()
+
+# =====================================================
+# ================ SEQUENCES_auto =====================
+# =====================================================
 %%MOUVEMENTS%%
-    compteur_gc = 0
-    for mv in mouvements:
-        # Décomposition du tuple selon le nombre d’arguments
-        if len(mv) == 4:
-            action, puissance, duree, angle = mv
+# =====================================================
+# ================== BOUCLE PRINCIPALE ================
+# =====================================================
+while True:
+    now = running_time()
+
+    # Lancement séquences manuelles
+    if button_a.was_pressed():
+        display.show("A")
+        queue += sequence_A
+        stop_motor()
+        sleep(1500)
+
+    if button_b.was_pressed():
+        display.show("B")
+        queue += sequence_B
+        stop_motor()
+        sleep(1500)
+
+    # Mesure distance + affichage + son
+    if now - _last_us_time >= US_PERIOD_MS:
+        _last_us_time = now
+        distance = mesure_distance_us()
+        affiche_spirale(distance)
+        radar_sound(distance)
+
+    # Gestion mouvements
+    update_move()
+
+    if not move_active:
+        if queue:
+            mv = queue.pop(0)
         else:
-            action, puissance, duree = mv
-            angle = 0
-
-        # Sélection de la bonne fonction
-        if action == "avancer": avancer(puissance)
-        elif action == "tourner": tourner(puissance)
-        elif action == "translater": translater(puissance, angle)
-        else: center_servos()
-
-        # Maintient du mouvement pendant la durée demandée
-        mb.sleep(duree)
-        center_servos()  # On recentre les roues après chaque action
-        compteur_gc += 1
-
-        # Nettoyage périodique mémoire
-        if compteur_gc >= 5:
-            gc.collect()
-            compteur_gc = 0
-        mb.sleep(50)
-        
-    stop_motors(False)
-    mouvements = []
+            if len(sequence_auto) > 0:
+                mv = sequence_auto[index_auto]
+                index_auto = (index_auto + 1) % len(sequence_auto)
+            else:
+                continue
+        start_move(*mv)
 </script>
 
 <script>
@@ -853,7 +945,7 @@ while True:
 
   function offsetsLine() {
     const o = currentModel ? OFFSETS[currentModel] : [0, 0, 0, 0, 0];
-    return 'default_offsets = [' + o.join(',') + ']';
+    return 'offsets = [' + o.join(',') + ']';
   }
 
   function initModel() {
@@ -1176,11 +1268,11 @@ while True:
 
   /* ---------------------- Génération du code ---------------------- */
   function movementsLine() {
-    if (!movements.length) return '    #mouvements = []\n';
+    if (!movements.length) return 'sequence_auto = []\n';
     const items = movements.map((m) => m.action === 'translater'
       ? '("' + m.action + '", ' + m.puissance + ', ' + m.duree + ', ' + m.angle + ')'
       : '("' + m.action + '", ' + m.puissance + ', ' + m.duree + ')');
-    return '    mouvements = [' + items.join(', ') + ']\n';
+    return 'sequence_auto = [\n    ' + items.join(',\n    ') + '\n]\n';
   }
   function buildCode() {
     const tpl = $('pyTemplate').textContent.replace(/^\n/, '');
