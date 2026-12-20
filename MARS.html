@@ -441,7 +441,11 @@ import utime
 
 # =====================================================
 # ================== OFFSETS SERVOS ===================
-# ==Retirer le # pour activer l'offset de votre ROVER==
+# Ordre : roue arrière gauche, avant gauche, avant droite, arrière droite, mât.
+# Pour changer de rover à la main : commentez la ligne active, puis décommentez
+# une seule ligne correspondant au modèle souhaité.
+# Si offsets.txt existe sur la micro:bit (calibration précédente), il est prioritaire.
+# Supprimez ce fichier sur la carte pour appliquer les offsets choisis ici.
 # =====================================================
 %%OFFSETS%%
 # =====================================================
@@ -590,9 +594,6 @@ servo_map = [SERVO_RL, SERVO_FL, SERVO_FR, SERVO_RR, SERVO_MAST]
 
 i2c_buf = bytearray(5)
 
-#offsets = [-4, -13, 12, -1, -6]
-
-
 def load_offsets():
     try:
         with open("offsets.txt") as f:
@@ -709,6 +710,7 @@ def detect_calibration():
 # ================ CONF_SEQUENCES =====================
 # =====================================================
 
+# Séquences de démonstration déclenchées par les boutons A et B.
 sequence_A = [("avancer", 100, 10000), ("tourner", -100, 1000)]
 sequence_B = [("translater", 100, 2000, 45)]
 
@@ -910,7 +912,7 @@ while True:
       dlgPwd.close();
       openRules();
       const m = $('rulesMsg');
-      m.textContent = 'Mot de passe incorrect : relisez les consignes pour le retrouver.';
+      m.textContent = "Mot de passe incorrect : il semblerait que vous n'ayez pas lu correctement les consignes";
       m.hidden = false;
     }
   });
@@ -944,8 +946,16 @@ while True:
   let currentModel = '';
 
   function offsetsLine() {
-    const o = currentModel ? OFFSETS[currentModel] : [0, 0, 0, 0, 0];
-    return 'offsets = [' + o.join(',') + ']';
+    const activeOffsets = currentModel ? OFFSETS[currentModel] : [0, 0, 0, 0, 0];
+    const lines = [
+      '# Modèle sélectionné dans l’éditeur : ' + (currentModel || 'aucun (offsets à zéro)'),
+      'offsets = [' + activeOffsets.join(', ') + ']',
+      '# Choix manuel : commentez la ligne active ci-dessus et décommentez une seule ligne ci-dessous.'
+    ];
+    Object.entries(OFFSETS).forEach(([model, offsets]) => {
+      lines.push('# ' + model, '# offsets = [' + offsets.join(', ') + ']');
+    });
+    return lines.join('\n');
   }
 
   function initModel() {
@@ -1268,11 +1278,24 @@ while True:
 
   /* ---------------------- Génération du code ---------------------- */
   function movementsLine() {
-    if (!movements.length) return 'sequence_auto = []\n';
     const items = movements.map((m) => m.action === 'translater'
-      ? '("' + m.action + '", ' + m.puissance + ', ' + m.duree + ', ' + m.angle + ')'
-      : '("' + m.action + '", ' + m.puissance + ', ' + m.duree + ')');
-    return 'sequence_auto = [\n    ' + items.join(',\n    ') + '\n]\n';
+      ? '    ("' + m.action + '", ' + m.puissance + ', ' + m.duree + ', ' + m.angle + '),'
+      : '    ("' + m.action + '", ' + m.puissance + ', ' + m.duree + '),');
+    return [
+      '# MOUVEMENTS AUTOMATIQUES : ajoutez un mouvement par ligne entre les crochets.',
+      '# Cette séquence se répète en boucle; les boutons A et B lancent les démos ci-dessus.',
+      '# Format : ("avancer", puissance, durée_ms), ("tourner", puissance, durée_ms),',
+      '#          ("translater", puissance, durée_ms, angle_en_degrés),',
+      '# Puissance : de -100 à 100 (négatif = sens inverse). Durée en millisecondes.',
+      '# Pour une translation, choisissez un angle entre -90 et 90 degrés.',
+      '# Exemples à copier dans la liste (retirez le # pour les activer) :',
+      '# ("avancer", 50, 1000),',
+      '# ("tourner", -50, 800),',
+      '# ("translater", 50, 1000, 30),',
+      'sequence_auto = [',
+      ...items,
+      ']'
+    ].join('\n') + '\n';
   }
   function buildCode() {
     const tpl = $('pyTemplate').textContent.replace(/^\n/, '');
