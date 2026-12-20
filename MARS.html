@@ -492,8 +492,8 @@
     <div class="dlg-body">
       <p id="simDescription">Cette fenêtre reste ouverte pendant que vous ajoutez ou modifiez les mouvements. Déplacez-la par son en-tête ou redimensionnez-la depuis son coin inférieur droit. Le tracé suit la séquence automatique du code; un rover part du côté choisi vers le centre bleu.</p>
       <div class="grid sm" style="margin-bottom:14px">
-        <div class="field"><label for="simDiameter">Diamètre du cercle circonscrit</label><div class="unit"><input id="simDiameter" type="number" min="500" max="200000" step="100" value="40000" inputmode="numeric"><span>mm</span></div><span class="hint">Dimension extérieure de l'arène.</span></div>
-        <div class="field"><label for="simSideCount">Nombre de côtés</label><input id="simSideCount" type="number" min="3" max="32" step="1" value="8" inputmode="numeric"></div>
+        <div class="field"><label for="simDiameter">Diamètre du cercle circonscrit</label><div class="unit"><input id="simDiameter" type="number" min="500" max="200000" step="100" value="4000" inputmode="numeric"><span>mm</span></div><span class="hint">Dimension extérieure de l'arène.</span></div>
+        <div class="field"><label for="simSideCount">Nombre de côtés</label><input id="simSideCount" type="number" min="6" max="10" step="1" value="8" inputmode="numeric"></div>
         <div class="field"><label for="simStartSide">Côté de départ du rover</label><select id="simStartSide"><option value="0">Côté 1</option><option value="1">Côté 2</option><option value="2">Côté 3</option><option value="3">Côté 4</option><option value="4">Côté 5</option><option value="5">Côté 6</option><option value="6">Côté 7</option><option value="7">Côté 8</option></select></div>
       </div>
       <p class="small muted">La grille fait 200 mm par case. La valeur de 250 mm du diamètre de rotation sert à représenter le gabarit des rovers, pas la taille de l'arène. La distance est estimée à partir des mesures de performance (100 % : 1 257 mm en 10 s). La simulation ne reproduit pas les capteurs, les délais ni les glissements réels.</p>
@@ -1688,7 +1688,7 @@ while True:
     const select = $('simStartSide');
     const previousSide = Number(select.value);
     select.replaceChildren();
-    if (!Number.isInteger(sideCount) || sideCount < 3 || sideCount > 32) return;
+    if (!Number.isInteger(sideCount) || sideCount < 6 || sideCount > 10) return;
     for (let side = 0; side < sideCount; side++) {
       const option = document.createElement('option');
       option.value = String(side);
@@ -1706,9 +1706,9 @@ while True:
     const svg = $('simArena');
     svg.replaceChildren();
     if (!(diameter >= 500 && diameter <= 200000) ||
-        !Number.isInteger(sides) || sides < 3 || sides > 32 ||
+        !Number.isInteger(sides) || sides < 6 || sides > 10 ||
         !(wheelbase > 0) || !Number.isInteger(startSide) || startSide < 0 || startSide >= sides) {
-      setMsg($('simStatus'), 'Vérifiez le diamètre de l’arène (500 à 200 000 mm), le nombre de côtés (3 à 32), le côté de départ et le diamètre de rotation du rover.', 'err');
+      setMsg($('simStatus'), 'Vérifiez le diamètre de l’arène (500 à 200 000 mm), le nombre de côtés (6 à 10), le côté de départ et le diamètre de rotation du rover.', 'err');
       return;
     }
 
