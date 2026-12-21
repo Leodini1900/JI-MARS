@@ -503,6 +503,8 @@
           <div>
             <button type="button" class="btn" id="simPaintBtn" aria-pressed="true">🖉 Dessiner les obstacles</button>
             <p class="small muted" style="margin-top:6px">Cliquez-glissez pour tracer le parcours d'un autre rover. Le trait rouge représente un couloir de 250 mm, basé sur le diamètre de rotation.</p>
+            <button type="button" class="btn ghost" id="simEraseBtn" aria-pressed="false">Activer la gomme</button>
+            <p class="small muted" style="margin-top:6px">Activez la gomme puis glissez sur un obstacle pour en effacer seulement la partie touchée.</p>
             <button type="button" class="btn danger" id="simClearBtn">Effacer les obstacles</button>
           </div>
           <ul id="simLegend" class="sim-legend" aria-label="Légende de la simulation"></ul>
@@ -1445,7 +1447,9 @@ while True:
   const simObstacles = [];
   let simActiveStroke = null;
   let simPaintingEnabled = true;
+  let simErasingEnabled = false;
   let simPointerPainting = false;
+  let simLastErasePoint = null;
 
   function parseSequence(source, name) {
     const activeCode = source.split('\n').map((line) => line.replace(/#.*$/, '')).join('\n');
@@ -1510,6 +1514,87 @@ while True:
     if (lengthSquared === 0) return Math.hypot(point.x - start.x, point.y - start.y);
     const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
     return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+  }
+
+  function eraseStrokeAt(stroke, center, radius) {
+    if (stroke.length === 1) {
+      return distanceToSegment(center, stroke[0], stroke[0]) <= radius ? [] : [stroke];
+    }
+
+    let touched = false;
+    for (let i = 1; i < stroke.length; i++) {
+      if (distanceToSegment(center, stroke[i - 1], stroke[i]) <= radius) {
+        touched = true;
+        break;
+      }
+    }
+    if (!touched) return [stroke];
+
+    const fragments = [];
+    let fragment = [];
+    const flush = () => {
+      if (fragment.length > 1) fragments.push(fragment);
+      fragment = [];
+    };
+    const pointAt = (start, dx, dy, t) => ({ x: start.x + dx * t, y: start.y + dy * t });
+
+    for (let i = 1; i < stroke.length; i++) {
+      const start = stroke[i - 1], end = stroke[i];
+      const dx = end.x - start.x, dy = end.y - start.y;
+      const a = dx * dx + dy * dy;
+      const fx = start.x - center.x, fy = start.y - center.y;
+      const b = 2 * (fx * dx + fy * dy);
+      const c = fx * fx + fy * fy - radius * radius;
+      const discriminant = b * b - 4 * a * c;
+      const cuts = [0, 1];
+      if (a > 0 && discriminant > 0) {
+        const root = Math.sqrt(discriminant);
+        const first = (-b - root) / (2 * a);
+        const second = (-b + root) / (2 * a);
+        if (first > 0 && first < 1) cuts.push(first);
+        if (second > 0 && second < 1) cuts.push(second);
+      }
+      cuts.sort((left, right) => left - right);
+
+      for (let cut = 1; cut < cuts.length; cut++) {
+        const from = cuts[cut - 1], to = cuts[cut];
+        const middle = pointAt(start, dx, dy, (from + to) / 2);
+        if (Math.hypot(middle.x - center.x, middle.y - center.y) <= radius) {
+          flush();
+          continue;
+        }
+        const first = pointAt(start, dx, dy, from);
+        const last = pointAt(start, dx, dy, to);
+        if (!fragment.length) fragment.push(first);
+        else {
+          const previous = fragment[fragment.length - 1];
+          if (Math.hypot(previous.x - first.x, previous.y - first.y) > 1e-4) {
+            flush();
+            fragment.push(first);
+          }
+        }
+        fragment.push(last);
+      }
+    }
+    flush();
+    return fragments;
+  }
+
+  function eraseObstaclesAt(center) {
+    const roverDiameter = Math.max(1, num($('rotDiam')));
+    const radius = Math.max(50, roverDiameter / 5) + roverDiameter / 2;
+    let erased = false;
+    const remaining = [];
+    simObstacles.forEach((stroke) => {
+      const fragments = eraseStrokeAt(stroke, center, radius);
+      if (fragments.length !== 1 || fragments[0] !== stroke) erased = true;
+      remaining.push(...fragments);
+    });
+    if (erased) {
+      simObstacles.length = 0;
+      remaining.forEach((stroke) => simObstacles.push(stroke));
+    }
+    return erased;
   }
 
   function intersectsObstacle(point, roverDiameter) {
@@ -1627,8 +1712,19 @@ while True:
     });
     $('simPaintBtn').addEventListener('click', () => {
       simPaintingEnabled = !simPaintingEnabled;
+      if (simPaintingEnabled) simErasingEnabled = false;
       $('simPaintBtn').setAttribute('aria-pressed', String(simPaintingEnabled));
       $('simPaintBtn').textContent = simPaintingEnabled ? '🖉 Dessiner les obstacles' : 'Activer le dessin des obstacles';
+      $('simEraseBtn').setAttribute('aria-pressed', String(simErasingEnabled));
+      $('simEraseBtn').textContent = simErasingEnabled ? 'Gomme activée' : 'Activer la gomme';
+    });
+    $('simEraseBtn').addEventListener('click', () => {
+      simErasingEnabled = !simErasingEnabled;
+      if (simErasingEnabled) simPaintingEnabled = false;
+      $('simPaintBtn').setAttribute('aria-pressed', String(simPaintingEnabled));
+      $('simPaintBtn').textContent = simPaintingEnabled ? '🖉 Dessiner les obstacles' : 'Activer le dessin des obstacles';
+      $('simEraseBtn').setAttribute('aria-pressed', String(simErasingEnabled));
+      $('simEraseBtn').textContent = simErasingEnabled ? 'Gomme activée' : 'Activer la gomme';
     });
     $('simClearBtn').addEventListener('click', () => {
       simObstacles.length = 0;
@@ -1651,27 +1747,52 @@ while True:
       window.removeEventListener('pointerup', stopDrawing);
       window.removeEventListener('pointercancel', stopDrawing);
       if (!simPointerPainting) return;
-      if (simActiveStroke) simObstacles.push(simActiveStroke);
+      if (simActiveStroke && !simErasingEnabled) simObstacles.push(simActiveStroke);
       simActiveStroke = null;
       simPointerPainting = false;
+      simLastErasePoint = null;
       renderSimulator();
     }
     function continueDrawing(event) {
-      if (!simPointerPainting || !simActiveStroke) return;
+      if (!simPointerPainting) return;
       const point = pointFromEvent(event);
       if (!point) return;
+      if (simErasingEnabled) {
+        const start = simLastErasePoint || point;
+        const distance = Math.hypot(point.x - start.x, point.y - start.y);
+        const roverDiameter = Math.max(1, num($('rotDiam')));
+        const step = Math.max(25, (Math.max(50, roverDiameter / 5) + roverDiameter / 2) / 2);
+        const steps = Math.max(1, Math.ceil(distance / step));
+        let changed = false;
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          changed = eraseObstaclesAt({
+            x: start.x + (point.x - start.x) * t,
+            y: start.y + (point.y - start.y) * t
+          }) || changed;
+        }
+        simLastErasePoint = point;
+        if (changed) renderObstacleLayer();
+        return;
+      }
+      if (!simActiveStroke) return;
       const previous = simActiveStroke[simActiveStroke.length - 1];
       if (Math.hypot(point.x - previous.x, point.y - previous.y) < 15) return;
       simActiveStroke.push(point);
       renderObstacleLayer();
     }
     svg.addEventListener('pointerdown', (event) => {
-      if (!simPaintingEnabled || event.button !== 0) return;
+      if ((!simPaintingEnabled && !simErasingEnabled) || event.button !== 0) return;
       const point = pointFromEvent(event);
       if (!point) return;
       event.preventDefault();
       simPointerPainting = true;
-      simActiveStroke = [point];
+      if (simErasingEnabled) {
+        simLastErasePoint = point;
+        eraseObstaclesAt(point);
+      } else {
+        simActiveStroke = [point];
+      }
       renderObstacleLayer();
       window.addEventListener('pointermove', continueDrawing);
       window.addEventListener('pointerup', stopDrawing);
